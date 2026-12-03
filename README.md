@@ -1,3 +1,5 @@
+# IQViewer
+
 IQViewer is a fork of West Virginia's [Constituent Correspondence Data Tool](https://github.com/wvulibraries/ccdt), developed to transform **congressional data** originally maintained in Intranet Quorum into **information** and **information** into **insights.** The project aims to provide a holistic interface for importing `flat-files` and provide tools to **research and visualize.**
 
 ## Contributors
@@ -143,8 +145,9 @@ projects keep data in Docker volumes.
 * **Chart builder.** Optional settings (`CHARTS_SERVICE_URL`, `CHARTS_SERVICE_TOKEN`, a read-only database user,
   `CHARTS_ADMIN_ONLY`, `CHARTS_INDEX_ON_IMPORT`, `CHARTS_SUMMARY_ON_IMPORT`) are listed in
   [docs/charts.md](docs/charts.md#setup).
-* **Do not commit real passwords.** The files in `env/` hold development values. For production, use your own
-  secrets and keep them out of the repository.
+* **Do not commit real passwords.** The files in `env/` are committed to this public repository and hold
+  development values only. Treat every value in them, including `APP_KEY` and the database passwords, as public.
+  For production, see [Production notes](#production-notes).
 
 ## Importing data
 
@@ -293,7 +296,10 @@ errors in `data/logs/laravel.log`, and the output of `docker ps` and `git log --
 
 * `docker-compose.yml` is the production-style setup. It still pins **MySQL 5.7.27**, while the development setup uses
   **MySQL 8**. Test on the version you will run, and plan the upgrade (5.7 is past end of life).
-* Use `env/.env.prod` with your own secrets; run `docker exec -it ccdt_php php artisan migrate --force` after each deploy.
+* **Don't put production secrets in `env/.env.prod` in this repository.** On the server, edit that file in the
+  deployed copy only (never commit it), or supply the values another way, such as your host's secret store. Set a new
+  `APP_KEY` (`php artisan key:generate --show`) and new database passwords rather than the committed ones.
+* Run `docker exec -it ccdt_php php artisan migrate --force` after each deploy.
 * Give the chart builder a read-only database user and a shared service token (see [docs/charts.md](docs/charts.md#setup)).
 * Back up the MySQL data and the flat files before upgrades.
 
