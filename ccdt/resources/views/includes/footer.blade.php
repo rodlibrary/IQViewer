@@ -5,8 +5,8 @@
       <div class="builtBy">
         <span class="built">Built</span>
         <span class="by">By </span>
-        <span class="wvu">WVU</span>
-        <span class="libs">Libraries</span>
+        <span class="wvu">Rod</span>
+        <span class="libs">Library</span>
       </div>
     </div>
   </div>
