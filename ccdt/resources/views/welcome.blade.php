@@ -33,7 +33,7 @@
             </a>
           </div>
           <div class="col-xs-12 col-sm-6 col-md-3">
-            <a href="https://github.com/wvulibraries/ccdt/tree/master/src/project-css">
+            <a href="https://github.com/rodlibrary/IQViewer/tree/main/ccdt">
               <div class="well dashCard btn-circle">
                 <!-- heading -->
                 <div class="dashCardHeading">
@@ -48,7 +48,7 @@
             </a>
           </div>
           <div class="col-xs-12 col-sm-6 col-md-3">
-            <a href="https://github.com/wvulibraries/ccdt/wiki">
+            <a href="https://github.com/rodlibrary/IQViewer">
               <div class="well dashCard btn-circle">
                 <!-- heading -->
                 <div class="dashCardHeading">
@@ -63,7 +63,7 @@
             </a>
           </div>
           <div class="col-xs-12 col-sm-6 col-md-3">
-            <a href="mailto:libdev@mail.wvu.edu?&cc=danielle.emerling@mail.wvu.edu">
+            <a href="mailto:libproj@uni.edu">
               <div class="well dashCard btn-circle">
                 <!-- heading -->
                 <div class="dashCardHeading">
