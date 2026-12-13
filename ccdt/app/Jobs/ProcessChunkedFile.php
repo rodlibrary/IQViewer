@@ -24,8 +24,8 @@ class ProcessChunkedFile implements ShouldQueue
 {
 use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-// This code sets the timeout limits to avoid memory crashses and also sets the tries to 3 
-// to avoid trying the same file over and over again if it does not wortk.
+// This code sets the timeout limits to avoid memory crashes and also sets the tries to 3 
+// to avoid trying the same file over and over again if it does not wort.
 // This code also sets the chunk and table name which is also used in the other import pipelines.
 public int $timeout = 300;
 public int $tries = 3;
