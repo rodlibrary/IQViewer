@@ -46,7 +46,8 @@ class ImportFileInChunks implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // Preventing timeouts during batching
+    // This code prevents timeouts during importing and creates necessary parameters
+    // that will be used throughout this importing method.
     public int $timeout = 0;
 
     protected string $filename;
@@ -55,10 +56,13 @@ class ImportFileInChunks implements ShouldQueue
     protected string $delimiter;
     protected int $chunkSize;
     protected bool $replace;
-
+    // ---------------------------------------------------------------------------------
+    
     /** rows held in memory across all record types before everything is sent */
     const MAX_BUFFERED = 100000;
-
+    // ---------------------------------------------------------------------------------
+    
+    // This function sets values of the current object to the variables that were created earlier.
     public function __construct(string $filename, string $tableName, int $collectionId = 0, string $delimiter = '|', int $chunkSize = 10000, bool $replace = false)
     {
         $this->filename = $filename;
@@ -68,7 +72,11 @@ class ImportFileInChunks implements ShouldQueue
         $this->chunkSize = max(100, $chunkSize);
         $this->replace = $replace;
     }
-
+    // ---------------------------------------------------------------------------------
+    
+    // The file being imported has to be in the flatfiles folder. If it is not there, the import large dataset command
+    // will not work and will throw an error back to the user.
+    // This function also is the function that runs the rest of the logic for the import large dataset command.
     public function handle(): void
     {
         try {
@@ -86,19 +94,25 @@ class ImportFileInChunks implements ShouldQueue
             $csv = new CSVHelper;
             $format = [new CustomStringHelper, 'formatFieldName'];
 
-            // STEP 1: scan the file: layout and column types for every record type
+            // 1. Scanning the file including the layout and column types for every possible record type
             $scan = new LargeImportScan($csv);
             $ignored = 0;
             $this->eachRecord($filePath, function ($recordType, $tokens) use ($scan) {
                 $scan->add($recordType, $tokens);
             }, $ignored);
-
+            // ---------------------------------------------------------------------------------
+            
+            // Cannot import empty files with no records
             if (count($scan->recordTypes()) === 0) {
                 throw new \Exception("No records were found in {$this->filename}. Is the delimiter \"{$this->delimiter}\" right?");
             }
+            // ---------------------------------------------------------------------------------
+            
+            // Tells the user how many records that were found and records that will be imported.
             Log::info("ImportFileInChunks {$this->filename}: scanned " . count($scan->recordTypes()) . " record types; ignored {$ignored} lines that are not records.");
-
-            // STEP 2: create a typed table for every record type
+            // ---------------------------------------------------------------------------------
+            
+            // 2. Creating a table for each record type found that will eventually store the imported data.
             $plans = [];
             foreach ($scan->recordTypes() as $recordType) {
                 $plan = $scan->resolve($recordType, function ($type, $count) use ($collection) {
@@ -106,6 +120,7 @@ class ImportFileInChunks implements ShouldQueue
                 });
                 $table = LargeImportHelper::tableName($this->tableName, $recordType);
 
+                // Replacing prexisting tables if the --replace option is used in the running of the command 
                 if (Schema::hasTable($table)) {
                     if (!$this->replace) {
                         Log::warning("ImportFileInChunks: table {$table} already exists, record type {$recordType} was not imported. Use --replace to drop and recreate it.");
@@ -114,6 +129,7 @@ class ImportFileInChunks implements ShouldQueue
                     Schema::drop($table);
                     Table::where('tblNme', $table)->delete();
                 }
+                // ---------------------------------------------------------------------------------
 
                 $columns = LargeImportHelper::columnNames($plan['header'], $format);
                 $types = $csv->fieldTypesFromCheck($plan['check']);
@@ -122,17 +138,23 @@ class ImportFileInChunks implements ShouldQueue
                 $plan['table'] = $table;
                 $plan['columns'] = $columns;
                 $plans[$recordType] = $plan;
+                
+                // Telling the user the table has been created successfully
                 Log::info("ImportFileInChunks: created {$table} for record type {$recordType} ({$plan['rows']} rows, {$plan['count']} columns"
                     . ($plan['known'] ? '' : ', layout unknown: generated field names')
                     . ($plan['extended'] ? ", {$plan['extended']} trailing fields beyond the layout named Field#" : '')
                     . ($plan['padded'] ? ", {$plan['padded']} short rows padded" : '')
                     . ($plan['folded'] ? ", {$plan['folded']} long rows folded" : '') . ').');
+                // ---------------------------------------------------------------------------------
             }
+            // ---------------------------------------------------------------------------------
 
-            // STEP 3: stream the file again and send the rows in chunks
+            // 3. Chunk the main import file into multiple smaller chunks, and send each chunk over to ProcessChunkedFile.php
+            // so that it can import the data into the newly created table in #2. 
             $buffers = [];
             $buffered = 0;
             $now = date('Y-m-d H:i:s');
+            // Sending chunked jobs to ProcessChunkedFile.php
             $flush = function ($recordType) use (&$buffers, &$buffered, &$plans) {
                 if (!empty($buffers[$recordType])) {
                     ProcessChunkedFile::dispatch($buffers[$recordType], $plans[$recordType]['table']);
@@ -140,6 +162,9 @@ class ImportFileInChunks implements ShouldQueue
                     $buffers[$recordType] = [];
                 }
             };
+            // ---------------------------------------------------------------------------------
+            // Creating the necessary parts of the table such as a srchindex to allow for normal searchability as well
+            // as the created at and updated at fields to display what time the table was made and updated at.
             $this->eachRecord($filePath, function ($recordType, $tokens) use (&$buffers, &$buffered, &$plans, $flush, $now) {
                 if (!isset($plans[$recordType])) {
                     return;
@@ -168,8 +193,11 @@ class ImportFileInChunks implements ShouldQueue
                 $flush($recordType);
             }
             unset($buffers);
+            // ---------------------------------------------------------------------------------
 
-            // STEP 4: spawn 8 background worker processes to drain the queue, and wait for them
+            // 4. Creating 8 queue workers to process all of the chunked file jobs so the table can have data inside.
+            // This is similar to how queue jobs are processed in the other import pipelines instead it s being done here
+            // instead of manually through the command line. 
             $workerProcesses = [];
             for ($i = 0; $i < 8; $i++) {
                 $process = new Process([PHP_BINARY, base_path('artisan'), 'queue:work', '--stop-when-empty', '--tries=3']);
@@ -184,13 +212,16 @@ class ImportFileInChunks implements ShouldQueue
                 }
                 usleep(250000);
             }
+            // ---------------------------------------------------------------------------------
 
-            // STEP 5: when the last inserts are done, index the ID columns and queue the chart results
+            // 5. When the last import job from ProcessChunkedFile.php has finished, tell the user
+            // the jobs have all been processed.
             $this->waitForInserts(array_column($plans, 'table'));
             foreach ($plans as $plan) {
                 $this->finishTable($plan['table']);
             }
             Log::info("ImportFileInChunks {$this->filename}: finished, " . count($plans) . ' tables.');
+            // ---------------------------------------------------------------------------------
 
         } catch (\Throwable $e) {
             Log::error("ImportFileInChunks Error on {$this->tableName}: " . $e->getMessage(), [
@@ -199,7 +230,9 @@ class ImportFileInChunks implements ShouldQueue
             throw $e;
         }
     }
+    // ---------------------------------------------------------------------------------
 
+    //This function works and deals with the records themselves instead of the overall table.
     private function eachRecord(string $filePath, callable $each, int &$ignored): void
     {
         $ignored = 0;
@@ -214,7 +247,10 @@ class ImportFileInChunks implements ShouldQueue
         }
         fclose($handle);
     }
+    // ---------------------------------------------------------------------------------
 
+    // This function finds the layout of the file to be imported which is the same layout as
+    // recordtypesseeder.php inside of the database folder.
     private function findLayout(string $recordType, int $count, Collection $collection): ?array
     {
         if (!CMSRecords::isCMSRecord($recordType)) {
@@ -235,7 +271,9 @@ class ImportFileInChunks implements ShouldQueue
         }
         return unserialize($found[0]->fieldNames);
     }
+    // ---------------------------------------------------------------------------------
 
+    // This function checks to see if any jobs are still in the queue as far as jobs from ProcessChunkedFile.php
     private function waitForInserts(array $tables): void
     {
         $deadline = time() + 7200;
@@ -254,7 +292,10 @@ class ImportFileInChunks implements ShouldQueue
         }
         Log::warning('ImportFileInChunks: gave up waiting for insert jobs to finish; indexing anyway.');
     }
+    // ---------------------------------------------------------------------------------
 
+    // This function sets all of the necessary fields of the table so it shows up inside of the IQViewer. 
+    // These options are in the other pipelines as well but are done here instead of manually clicking the iscms box inside of the IQViewer online.
     private function finishTable(string $table): void
     {
         try {
@@ -282,4 +323,8 @@ class ImportFileInChunks implements ShouldQueue
             Log::warning("ImportFileInChunks: follow-up for {$table} failed: " . $e->getMessage());
         }
     }
+    // ---------------------------------------------------------------------------------
 }
+// ---------------------------------------------------------------------------------
+// END
+// ---------------------------------------------------------------------------------
