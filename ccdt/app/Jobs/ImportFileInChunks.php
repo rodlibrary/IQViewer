@@ -75,7 +75,7 @@ class ImportFileInChunks implements ShouldQueue
     // ---------------------------------------------------------------------------------
     
     // The file being imported has to be in the flatfiles folder. If it is not there, the import large dataset command
-    // will not work and will throw an error back to the user.
+    // will not work and will throw an error back to the user. This is because the command cannot read a file it does not have access to. 
     // This function also is the function that runs the rest of the logic for the import large dataset command.
     public function handle(): void
     {
