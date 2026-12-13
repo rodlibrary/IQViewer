@@ -10,7 +10,7 @@ namespace App\Jobs;
  *
  */
 
-//Dependancies needed in this file
+//Dependencies needed in this file
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
