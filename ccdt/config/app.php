@@ -64,7 +64,7 @@ return [
     |
     */
 
-    'timezone' => 'EST',
+    'timezone' => 'Etc/GMT+5', // fixed UTC-5, same as the old 'EST'; PHP's tz database no longer accepts 'EST'
 
     /*
     |--------------------------------------------------------------------------
