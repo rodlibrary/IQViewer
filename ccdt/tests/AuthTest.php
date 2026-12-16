@@ -94,7 +94,8 @@ class AuthTest extends BrowserKitTestCase {
 
     public function testUserRedirectedToDashboard() {
         // Generate Test User
-        $user = factory(App\Models\User::class)->create([
+        $user = App\Models\User::forceCreate([
+            'name' => 'Test User',
             'email' => $this->userEmail,
             'password' => bcrypt($this->userPass),
         ]);

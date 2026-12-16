@@ -42,7 +42,7 @@ class ViewTest extends BrowserKitTestCase
         $this->visit('/')->see('Constituent Correspondence Data Tool');
 
         // Check for the links
-        $this->visit('/')->click('CCDT')->seePageIs('/');
+        $this->visit('/')->click(config('app.name', 'IQViewer'))->seePageIs('/');
         $this->visit('/')->click('Login')->seePageIs('/login');
     }
 

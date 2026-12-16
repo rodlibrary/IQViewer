@@ -40,7 +40,8 @@ class TestHelper {
          $data['cmsId'] = $cmsId;
       }      
 
-      $collection = factory(Collection::class)->create($data);
+      // Laravel 9 has no factory() helper; create the row directly.
+      $collection = Collection::forceCreate($data);
 
       // Create Collection Storage Folder          
       if (Storage::exists($name) == FALSE) {
