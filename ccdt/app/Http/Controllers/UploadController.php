@@ -61,7 +61,7 @@ class UploadController extends Controller {
         $upFldNme = $request->upFldNme;
 
         //If the array is not empty
-        if ($files[ 0 ] != '') {
+        if (!empty($files) && $files[ 0 ] != '') {
           foreach ($files as $file) {
             // Set the destination path
             $destinationPath = $thisClctn->clctnName.'/'.$upFldNme;
