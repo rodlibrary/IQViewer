@@ -151,12 +151,20 @@ class DataViewController extends Controller {
      * 
      * @param string $curTable - id of the table
      * @param integer $recId - the record id 
-     * @param string $filename - requested file to be viewed
+     * @param string $keyOrFilename - the file's subfolder when the route is
+     *        data/{curTable}/{recId}/view/{key}/{filename} (the link used on the
+     *        record page), otherwise the requested filename
+     * @param string|null $filename - requested file to be viewed (subfolder route)
      *        
      * @author Tracy A McCormick
      * @return \Illuminate\Http\Response ( generated view or generates a response to display raw file )
      */  
-    public function view($curTable, $recId, $filename) {
+    public function view($curTable, $recId, $keyOrFilename, $filename = null) {
+        // Laravel passes route parameters by position, so on the subfolder route
+        // the third argument is the folder and the fourth is the file. The file
+        // is located by name (getFilePath searches the record and subfolders).
+        $filename = $filename ?? $keyOrFilename;
+
         // Get the table entry in meta table "tables"
         $table = Table::findOrFail($curTable);
 
