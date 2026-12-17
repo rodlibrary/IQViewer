@@ -64,7 +64,8 @@ class ViewTest extends BrowserKitTestCase
              ->see('Dashboard');
 
         //Check for the links with in the page
-        $this->visit('/home')->click('Dashboard')->seePageIs('/home');
+        // The first "Dashboard" link is the navbar's, which opens the data dashboard.
+        $this->visit('/home')->click('Dashboard')->seePageIs('/dashboard');
         // $this->visit('/home')->click('Create Collection')->seePageIs('/collection/create');
     }
 
