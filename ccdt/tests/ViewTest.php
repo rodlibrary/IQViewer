@@ -77,7 +77,7 @@ class ViewTest extends BrowserKitTestCase
              ->seePageIs('/home');
 
         // Visit User(s) section
-        $this->visit('/users')
+        $this->visit('/user')
              ->see('Create, view and manage users here.');
     }
 

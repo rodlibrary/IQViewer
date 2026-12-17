@@ -51,7 +51,7 @@ class AuthTest extends BrowserKitTestCase {
              ->type($this->userPass, 'password')
              ->type($this->userPass, 'password_confirmation')
              ->press('Register')
-             ->seePageIs('/users');
+             ->seePageIs('/user');
     }
 
     /** @test */
@@ -94,7 +94,7 @@ class AuthTest extends BrowserKitTestCase {
 
     public function testUserRedirectedToDashboard() {
         // Generate Test User
-        $user = factory(App\Models\User::class)->create([
+        $user = App\Models\User::factory()->create([
             'email' => $this->userEmail,
             'password' => bcrypt($this->userPass),
         ]);

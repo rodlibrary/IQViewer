@@ -25,14 +25,14 @@
 
     public function testUserIndexView() {
          $this->actingAs($this->admin)
-              ->get('/users')
+              ->get('/user')
               ->assertResponseStatus(200);
     }
 
     public function testNonAdminCannotManageUsers() {
         // try to get to the user(s) page
          $this->actingAs($this->user)
-              ->get('users')
+              ->get('user')
               //invalid user gets redirected
               ->assertResponseStatus(302);
     }
@@ -40,7 +40,7 @@
     public function testAdminCanManageUsers() {
          // try to get to the user(s) page
          $this->actingAs($this->admin)
-              ->get('users')
+              ->get('user')
               //valid admin user should get response 200
               ->assertResponseStatus(200);
     }
