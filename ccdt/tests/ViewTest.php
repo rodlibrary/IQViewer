@@ -42,7 +42,7 @@ class ViewTest extends BrowserKitTestCase
         $this->visit('/')->see('Constituent Correspondence Data Tool');
 
         // Check for the links
-        $this->visit('/')->click('CCDT')->seePageIs('/');
+        $this->visit('/')->click(config('app.name'))->seePageIs('/');
         $this->visit('/')->click('Login')->seePageIs('/login');
     }
 
@@ -77,7 +77,7 @@ class ViewTest extends BrowserKitTestCase
              ->seePageIs('/home');
 
         // Visit User(s) section
-        $this->visit('/users')
+        $this->visit('/user')
              ->see('Create, view and manage users here.');
     }
 

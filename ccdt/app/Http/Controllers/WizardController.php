@@ -153,7 +153,7 @@ class WizardController extends Controller
         ];
 
         $errors = (new TableHelper)->storeUploadAndImport($data);
-        return redirect()->route('tableIndex')->withErrors($errors);
+        return redirect()->route('table.index')->withErrors($errors);
     }    
 
     /**

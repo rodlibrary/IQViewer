@@ -40,7 +40,7 @@ class TestHelper {
          $data['cmsId'] = $cmsId;
       }      
 
-      $collection = factory(Collection::class)->create($data);
+      $collection = Collection::factory()->create($data);
 
       // Create Collection Storage Folder          
       if (Storage::exists($name) == FALSE) {
