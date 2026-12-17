@@ -106,7 +106,7 @@ class TableHelperTest extends TestCase
 
         copy($path.$file, sys_get_temp_dir().'/'.$file);
 
-        $file = new \Illuminate\Http\UploadedFile(sys_get_temp_dir().'/'.$file, $file, 'application/octet-stream', filesize($path.$file), null, false);
+        $file = new \Illuminate\Http\UploadedFile(sys_get_temp_dir().'/'.$file, $file, 'application/octet-stream', null, false);
 
         $data = [
             'strDir' => $path,
@@ -119,7 +119,8 @@ class TableHelperTest extends TestCase
         $response = $this->tableHelper->storeUploadAndImport($data);
         $this->assertEquals($response[0], "The selected flat file must be of type: text/plain");
         $this->assertEquals($response[1], "The selected flat file should not be empty");
-        $this->assertEquals($response[2], "File is deleted for security reasons");
+        // e5fb70e stopped deleting the selected file, so there is no third message.
+        $this->assertCount(2, $response);
     }
 
     public function testSelectFileAndImportWithInvalidFile() {
@@ -140,7 +141,8 @@ class TableHelperTest extends TestCase
         $response = $this->tableHelper->selectFileAndImport($data);
         $this->assertEquals($response[0], "The selected flat file must be of type: text/plain");
         $this->assertEquals($response[1], "The selected flat file should not be empty");
-        $this->assertEquals($response[2], "File is deleted for security reasons");
+        // e5fb70e stopped deleting the selected file, so there is no third message.
+        $this->assertCount(2, $response);
     }         
 
     public function testCreateIntegerFieldString() {

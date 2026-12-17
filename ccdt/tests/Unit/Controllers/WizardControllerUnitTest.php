@@ -63,7 +63,7 @@
 
          copy($path.$file, sys_get_temp_dir().'/'.$file);
 
-         $file = new \Illuminate\Http\UploadedFile(sys_get_temp_dir().'/'.$file, $file, 'application/octet-stream', filesize($path.$file), null, false);
+         $file = new \Illuminate\Http\UploadedFile(sys_get_temp_dir().'/'.$file, $file, 'application/octet-stream', null, false);
 
          $response = $this->actingAs($this->admin)
                           ->withoutMiddleware()

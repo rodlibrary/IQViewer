@@ -163,7 +163,7 @@ class DataViewController extends Controller {
         $path = (new FileViewHelper)->getFilePath($curTable, $recId, $filename);
 
         $source = storage_path('app/'.$path);
-        $fileMimeType = Storage::getMimeType($path);
+        $fileMimeType = Storage::mimeType($path);
 
         if ((new FileViewHelper)->isSupportedMimeType($fileMimeType)) {
           return view('user.fileviewer')->with('fileContents', (new FileViewHelper)->getFileContents($source))
