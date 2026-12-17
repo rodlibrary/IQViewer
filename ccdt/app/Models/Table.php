@@ -47,6 +47,25 @@ class Table extends Model
      * @return      array of field names
      */   
     public function getColumnList() {
+        // Laravel 9's Schema::getColumnListing() has no ORDER BY, and MySQL 8
+        // does not guarantee information_schema row order: it can return the
+        // columns alphabetically. Callers depend on definition order (the
+        // importer drops the first column as id and the last two as the
+        // timestamps), so ask MySQL for ordinal order explicitly.
+        $connection = DB::connection();
+
+        if ($connection->getDriverName() === 'mysql') {
+            $rows = $connection->select(
+                'select column_name as column_name from information_schema.columns '
+                .'where table_schema = ? and table_name = ? order by ordinal_position',
+                [$connection->getDatabaseName(), $connection->getTablePrefix().$this->tblNme]
+            );
+
+            return array_map(function ($row) {
+                return $row->column_name;
+            }, $rows);
+        }
+
         return Schema::getColumnListing($this->tblNme);
     }
 
