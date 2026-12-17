@@ -51,7 +51,7 @@ class UserController extends Controller {
         // Save the user
         $thisUsr->save();
         // Redirect back
-        return redirect()->route('userIndex');
+        return redirect()->route('user.index');
     }
 
     /**
@@ -67,7 +67,7 @@ class UserController extends Controller {
         $thisUsr = User::findOrFail($request->userAllowId);
         $thisUsr->hasAccess = true;
         $thisUsr->save();
-        return redirect()->route('userIndex');
+        return redirect()->route('user.index');
     }
 
     /**
@@ -84,11 +84,11 @@ class UserController extends Controller {
         if (strcasecmp($thisUsr->name, $request->name) == 0) {
           $thisUsr->isAdmin = true;
           $thisUsr->save();
-          return redirect()->route('userIndex');
+          return redirect()->route('user.index');
         }
 
         // Error message
-        return redirect()->route('userIndex')->withErrors("Failed to Promote User to Admin. User wasn't found.");
+        return redirect()->route('user.index')->withErrors("Failed to Promote User to Admin. User wasn't found.");
     }
 
     /**
@@ -105,11 +105,11 @@ class UserController extends Controller {
         if (strcasecmp($thisUsr->name, $request->name) == 0) {
           $thisUsr->isAdmin = false;
           $thisUsr->save();
-          return redirect()->route('userIndex');
+          return redirect()->route('user.index');
         }
 
         // Error message
-        return redirect()->route('userIndex')->withErrors("Failed to Demote Admin to User. Admin wasn't found.");
+        return redirect()->route('user.index')->withErrors("Failed to Demote Admin to User. Admin wasn't found.");
     }
 
     /**
