@@ -281,7 +281,7 @@ class TableController extends Controller
       // Queue Job for Import
       (new TableHelper)->dispatchImportJob($request->tblNme, $this->strDir, $request->fltFle);
 
-      return redirect()->route('tableIndex');
+      return redirect()->route('table.index');
     }
 
     /**
@@ -297,7 +297,7 @@ class TableController extends Controller
       $thisTbl = Table::findOrFail($request->id);
       $thisTbl->hasAccess = false;
       $thisTbl->save();
-      return redirect()->route('tableIndex');
+      return redirect()->route('table.index');
     }
 
 }

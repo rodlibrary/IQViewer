@@ -101,12 +101,12 @@ class AuthTest extends BrowserKitTestCase {
 
         $this->actingAs($user)
                 ->visit(route('login'))
-                ->seePageIs(route('home'));
+                ->seePageIs(route('home.index'));
     }
 
     /** @test */
     public function testUserRedirectedToLoginPage() {
-        $this->visit(route('home'));
+        $this->visit(route('home.index'));
         $this->seePageIs(route('login'));
     }
 
