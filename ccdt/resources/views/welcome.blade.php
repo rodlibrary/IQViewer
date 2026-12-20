@@ -18,7 +18,7 @@
           <!-- cards -->
           <!-- Presentation -->
           <div class="col-xs-12 col-sm-6 col-md-3">
-            <a href="https://docs.google.com/presentation/d/1FyzvqbXJCVkH5S1Af2u6OOTHvzqgfDztlYbq4fLybr4/edit#slide=id.g35f391192_00">
+            <a href="https://github.com/rodlibrary/IQViewer/tree/main/IQViewer%20Presentation%20-%20Logan%20Witzenburg">
               <div class="well dashCard btn-circle">
                 <!-- heading -->
                 <div class="dashCardHeading">
