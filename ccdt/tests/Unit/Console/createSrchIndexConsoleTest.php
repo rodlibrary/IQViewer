@@ -49,6 +49,17 @@
     }  
     
     /** @test */
+    public function it_queues_the_job_where_a_worker_listens() {
+        // scripts/startup*.sh run workers for the high, default and low queues only
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->testHelper->createCollectionWithTable($this->colName, $this->tableName);
+
+        $this->artisan('table:create:search', ['tablename' => $this->tableName])->assertExitCode(0);
+
+        \Illuminate\Support\Facades\Queue::assertPushedOn('high', \App\Jobs\CreateSearchIndex::class);
+    }
+
+    /** @test */
     public function try_to_create_index_on_nonexisting_table() {
         $this->assertEquals(\DB::table('tables')->count(), 0);        
 

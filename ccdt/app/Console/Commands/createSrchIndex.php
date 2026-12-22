@@ -56,7 +56,8 @@ class createSrchIndex extends Command
             return; 
         }
 
-        dispatch(new CreateSearchIndex($this->argument('tablename')))->onQueue('importQueue');
+        // 'high' is the queue the import jobs use; no worker listens on any other name
+        dispatch(new CreateSearchIndex($this->argument('tablename')))->onQueue('high');
 
         $this->info('Job has been created to Create Search Index');  
         return;         
