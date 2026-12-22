@@ -11,12 +11,20 @@ IQViewer is a fork of West Virginia's [Constituent Correspondence Data Tool](htt
 
 ## Demo presentation
 
-A recorded walkthrough of IQViewer by Logan Witzenburg:
+A recorded presentation of IQViewer by Logan Witzenburg:
 
 * [Watch the presentation video](IQViewer%20Presentation%20-%20Logan%20Witzenburg/Presentation%20Video.mp4) (MP4, about 23 MB)
 * [Listen to the audio-only version](IQViewer%20Presentation%20-%20Logan%20Witzenburg/Presentation%20%28Audio%20Only%29.m4a) (M4A, about 14 MB)
 * Download both as one zip (`IQViewer-<version>-presentation.zip`, about 38 MB) from the
   [latest release](https://github.com/rodlibrary/IQViewer/releases/latest)
+
+## Walkthrough
+
+A recorded series of walkthrough videos of IQViewer by Logan Witzenburg:
+
+* Each video is inside of its own folder above the recorded presentation on this repository.
+* Each video of the series has the video and audio-only versions!
+* Each video is around 23-25 MB with the audio-only versions at around 10-15 MB.
 
 ## Contents
 
