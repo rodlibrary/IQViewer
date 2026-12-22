@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro" rel="stylesheet">
 
 <!-- Theme CSS -->
-<link rel="stylesheet" href="{{mix('css/app.css')}}"/>
+@vite('resources/assets/sass/app.scss')
 
 <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
 <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->

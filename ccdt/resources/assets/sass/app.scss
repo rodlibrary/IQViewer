@@ -3,7 +3,9 @@
 @import "_mixins";
 
 // Bootstrap
-@import "node_modules/bootstrap-sass/assets/stylesheets/bootstrap";
+// Glyphicon fonts are served from public/fonts/bootstrap
+$icon-font-path: "/fonts/bootstrap/";
+@import "bootstrap-sass/assets/stylesheets/bootstrap";
 @import "bootstrap_overrides";
 
 // General Styles

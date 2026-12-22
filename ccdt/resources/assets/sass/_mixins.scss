@@ -3,16 +3,16 @@
     @if $break == phone {
       @media (min-width : 480px) { @content; }
     }
-    @if $break == tablet {
+    @else if $break == tablet {
       @media (min-width : 768px) { @content; }
     }
-    @if $break == laptop {
+    @else if $break == laptop {
       @media (min-width : 992px) { @content; }
     }
-    @if $break == desktop {
+    @else if $break == desktop {
       @media (min-width : 1200px) { @content; }
     }
-    @if $break == print {
+    @else if $break == print {
       @media print { @content; }
     }
     @else {

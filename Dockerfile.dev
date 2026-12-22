@@ -41,13 +41,10 @@ RUN docker-php-ext-install pdo_mysql mbstring zip exif pcntl \
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 
 # Install nodejs LTS
-ENV	VERSION='18'
+ENV	VERSION='22'
 RUN curl -sL https://deb.nodesource.com/setup_${VERSION}.x | bash - \
 	&& apt-get -y install nodejs \
 	&& npm i -g npm
-
-# install gulp
-RUN npm install --global gulp-cli   
 
 # Install phpDocumentor with Pear
 #RUN wget https://pear.phpdoc.org/channel.xml \
