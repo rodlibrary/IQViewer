@@ -41,6 +41,10 @@ class CSVHelperTest extends BrowserKitTestCase
     $this->assertEquals(count($result), 6);
 
     // expected results
+    // Since 2047c06 a column is integer only if every value is a plain integer
+    // (no sign, decimal point, leading zero or blank), and integers are INT
+    // ('default') unless 10 digits long ('big'); MEDIUMINT is no longer used.
+    // Weight(lbs) has a blank value (row 642) and Age has decimals, so both are text.
     $this->assertEquals($result[0][0], 'string');
     $this->assertEquals($result[0][1], 'default');
 
@@ -53,11 +57,11 @@ class CSVHelperTest extends BrowserKitTestCase
     $this->assertEquals($result[3][0], 'integer');
     $this->assertEquals($result[3][1], 'default');
 
-    $this->assertEquals($result[4][0], 'integer');
+    $this->assertEquals($result[4][0], 'string');
     $this->assertEquals($result[4][1], 'default');
 
-    $this->assertEquals($result[5][0], 'integer');
-    $this->assertEquals($result[5][1], 'medium');
+    $this->assertEquals($result[5][0], 'string');
+    $this->assertEquals($result[5][1], 'default');
   }
 
   public function testgetTypesFromCSVwithHeaderZillow() {
@@ -72,26 +76,30 @@ class CSVHelperTest extends BrowserKitTestCase
     $this->assertEquals(count($result), 7);
 
     // expected results
+    // Since 2047c06 a column is integer only if every value is a plain integer
+    // (no sign, decimal point, leading zero or blank), and integers are INT
+    // ('default') unless 10 digits long ('big'); MEDIUMINT is no longer used.
+    // Baths has decimals (3.5), so it is text.
     $this->assertEquals($result[0][0], 'integer');
     $this->assertEquals($result[0][1], 'default');
 
     $this->assertEquals($result[1][0], 'integer');
-    $this->assertEquals($result[1][1], 'medium');
+    $this->assertEquals($result[1][1], 'default');
 
     $this->assertEquals($result[2][0], 'integer');
     $this->assertEquals($result[2][1], 'default');
 
-    $this->assertEquals($result[3][0], 'integer');
+    $this->assertEquals($result[3][0], 'string');
     $this->assertEquals($result[3][1], 'default');
 
     $this->assertEquals($result[4][0], 'integer');
-    $this->assertEquals($result[4][1], 'medium');
+    $this->assertEquals($result[4][1], 'default');
 
     $this->assertEquals($result[5][0], 'integer');
-    $this->assertEquals($result[5][1], 'medium');
+    $this->assertEquals($result[5][1], 'default');
 
     $this->assertEquals($result[6][0], 'integer');
-    $this->assertEquals($result[6][1], 'medium');
+    $this->assertEquals($result[6][1], 'default');
   }
 
   public function testgetTypesFromCSVwithoutHeader() {
@@ -106,6 +114,10 @@ class CSVHelperTest extends BrowserKitTestCase
     $this->assertEquals(count($result), 13);
 
     // expected results
+    // Since 2047c06 a column is integer only if every value is a plain integer
+    // (no sign, decimal point, leading zero or blank), and integers are INT
+    // ('default') unless 10 digits long ('big'); MEDIUMINT is no longer used.
+    // Column 10 holds 8-digit integers, which fit in INT.
     $this->assertEquals($result[0][0], 'string');
     $this->assertEquals($result[0][1], 'default');
 
@@ -137,7 +149,7 @@ class CSVHelperTest extends BrowserKitTestCase
     $this->assertEquals($result[9][1], 'default');
 
     $this->assertEquals($result[10][0], 'integer');
-    $this->assertEquals($result[10][1], 'big');
+    $this->assertEquals($result[10][1], 'default');
 
     $this->assertEquals($result[11][0], 'string');
     $this->assertEquals($result[11][1], 'default');
@@ -158,6 +170,10 @@ class CSVHelperTest extends BrowserKitTestCase
     $this->assertEquals(count($result), 9);
 
     // expected results
+    // Since 2047c06 a column is integer only if every value is a plain integer
+    // (no sign, decimal point, leading zero or blank), and integers are INT
+    // ('default') unless 10 digits long ('big'); MEDIUMINT is no longer used.
+    // Column 7 holds 7-digit integers, which fit in INT.
     $this->assertEquals($result[0][0], 'string');
     $this->assertEquals($result[0][1], 'default');
 
@@ -180,7 +196,7 @@ class CSVHelperTest extends BrowserKitTestCase
     $this->assertEquals($result[6][1], 'default');
 
     $this->assertEquals($result[7][0], 'integer');
-    $this->assertEquals($result[7][1], 'medium');    
+    $this->assertEquals($result[7][1], 'default');    
     
     $this->assertEquals($result[8][0], 'integer');
     $this->assertEquals($result[8][1], 'big');  

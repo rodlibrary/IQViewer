@@ -127,24 +127,24 @@ class Table extends Model
      * @return array of fields  
      */     
     public function findFieldType($col) {
-        // get varchar size
-        preg_match_all('!\d+!', $col->Type, $size);
+        // Base type name, e.g. "varchar" from "varchar(255)" or "int" from
+        // "int(11) unsigned". MySQL 8.0.17+ no longer shows a display width
+        // for integer columns ("int", "bigint unsigned"), so the type must be
+        // read from the name rather than from the presence of a size.
+        $type = strtolower(preg_replace('/[\s(].*$/', '', trim($col->Type)));
 
-        // if size was found then determine type
-        if (count($size[0]) == 1) {
-            $type = explode("(", $col->Type, 2);
-            switch ($type[0]) {
-                case 'varchar':
-                    return (new TableHelper)->setVarchar((int) $size[0][0]);
-                    break;
-                case 'int':
-                case 'mediumint':
-                case 'bigint':
-                    return (new TableHelper)->setInteger($type[0]);                                     
-            }
+        switch ($type) {
+            case 'varchar':
+                preg_match('/\((\d+)\)/', $col->Type, $size);
+                return (new TableHelper)->setVarchar((int) ($size[1] ?? 255));
+            case 'int':
+            case 'mediumint':
+            case 'bigint':
+                return (new TableHelper)->setInteger($type);
         }
-        // if size isn't present then field is a text field
-        return (new TableHelper)->setText($col->Type);      
+
+        // everything else (text, mediumtext, longtext, ...) is a text field
+        return (new TableHelper)->setText($col->Type);
     }
 
     /**
