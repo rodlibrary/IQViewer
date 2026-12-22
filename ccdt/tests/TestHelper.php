@@ -73,8 +73,10 @@ class TestHelper {
    }
 
    public function createEmptyTestTable($tblNme, $collection_id = 1, $hasAccess = 1) {
-      //insert record into table for testing
-      \DB::insert('insert into tables (tblNme, collection_id, hasAccess) values(?, ?, ?)',[$tblNme, $collection_id, $hasAccess]);
+      //insert record into table for testing; set the timestamps the way
+      //Table::save() does, since the dashboard compares updated_at
+      $now = now();
+      \DB::insert('insert into tables (tblNme, collection_id, hasAccess, created_at, updated_at) values(?, ?, ?, ?, ?)',[$tblNme, $collection_id, $hasAccess, $now, $now]);
 
       // define testing table
       $createTableSqlString =
