@@ -32,7 +32,10 @@ public function __construct(string $tblNme, int $skipCount, int $chunkSize)
 
 public function handle(): void
 {
-    // Zero-op execution to bypass heavy row updates
+    // Intentionally a no-op. This job used to remove repeated words from each
+    // row's srchindex, loading up to 50,000 rows into PHP at a time, which ran
+    // the container out of memory on large tables. MySQL full-text search
+    // works without it; CreateSearchIndex builds the index in SQL.
 }
 }
 // ------------------------------------------------

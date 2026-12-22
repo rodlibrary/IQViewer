@@ -41,34 +41,20 @@
     }    
 
     /** @test */
-    public function test_optimize_search() {
+    public function test_optimize_search_leaves_index_unchanged() {
+      // OptimizeSearch is intentionally a no-op (see the job): removing repeated
+      // words row by row ran the container out of memory on large tables, and
+      // MySQL full-text search does not need it.
       $this->testHelper->createCollectionWithTableAndRecords($this->colName, $this->tableName);
-
-      $this->assertEquals(\DB::table('tables')->count(), 1);
 
       (new CreateSearchIndex($this->tableName))->handle();
 
-      $record = \DB::table($this->tableName)
-        ->where('id', 1)
-        ->get(); 
-
-      // save current srchIndex
-      $srchIndex = $record[0]->srchindex;
-
-      // duplicate srchindex on record 1
-      \DB::table($this->tableName)
-        ->where('id', 1)
-        ->update(['srchindex' => $srchIndex . ' ' . $srchIndex]);
+      $srchIndex = \DB::table($this->tableName)->where('id', 1)->value('srchindex');
+      $this->assertNotNull($srchIndex);
 
       (new OptimizeSearch($this->tableName, 0, 500))->handle();
 
-      // get updated record
-      $record = \DB::table($this->tableName)
-        ->where('id', 1)
-        ->get(); 
-
-      // duplicate words in the srchindex should be stripped out  
-      $this->assertEquals($srchIndex, $record[0]->srchindex);
+      $this->assertEquals($srchIndex, \DB::table($this->tableName)->where('id', 1)->value('srchindex'));
     }    
 
   }
