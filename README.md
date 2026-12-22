@@ -280,7 +280,7 @@ First, always: `docker ps` (is everything running?), `docker logs ccdt_php` (the
 | "table ... already exists, record type ... was not imported" | The tables exist from an earlier import. Add `--replace` to drop and recreate them. |
 | Columns are named `Field0`, `Field1`, ... | The record type has no layout in the app's record-types table, or the file has more fields than the layout. Names beyond the layout are generated. Rename columns in the table editor or add the layout. |
 | "The flat file must be a plain text or CSV file" | The file is not plain text, for example an Excel workbook or a PDF. Save it as CSV or tab-delimited text and upload that. |
-| Search finds nothing in a table imported with the wizard | Tables imported through the wizard or a CMS upload from Oct 23, 2026 until the [Unreleased](#unreleased) fixes (including v1.0.0 and v1.0.1) have no search index. Build it once: `docker exec -it ccdt_php php artisan table:create:search <table name>`. The job runs on the queue; large tables take a while. |
+| Search finds nothing in a table imported with the wizard | Tables imported through the wizard or a CMS upload from Oct 23, 2026 until v1.0.2 (so also in v1.0.0 and v1.0.1) have no search index. Build it once: `docker exec -it ccdt_php php artisan table:create:search <table name>`. The job runs on the queue; large tables take a while. |
 | Numbers or zip codes look wrong | A column is numeric only if every value is digits without a leading zero; otherwise it stays text on purpose. A single bad value anywhere in the file makes the column text. |
 | A very large import is slow or the machine runs out of disk | Imports are limited by disk and database speed. Give Docker more memory/disk, use `--chunk` between 5,000 and 20,000, and check free space (`docker system df`). |
 
@@ -333,14 +333,14 @@ See [tools/README.md](tools/README.md).
 
 Newest first. Full notes and downloads are on the [Releases](https://github.com/rodlibrary/IQViewer/releases) page.
 
-### Unreleased
+### [v1.0.2](https://github.com/rodlibrary/IQViewer/releases/tag/v1.0.2) (2026-12-22)
 
-Bug fixes on `main` since v1.0.1. With these, every PHP test passes in CI ([issue #9](https://github.com/rodlibrary/IQViewer/issues/9)).
+Bug-fix release; no new features or database changes. With these fixes, every PHP test passes in CI ([issue #9](https://github.com/rodlibrary/IQViewer/issues/9)).
 
 * **Search after wizard imports:** tables imported through the import wizard or a CMS upload were never given a
   search index, so search found nothing in them. The index is built again after each import, in MySQL, without
   loading rows into PHP ([#32](https://github.com/rodlibrary/IQViewer/pull/32)). `php artisan table:create:search` also works again: its job went to a queue no worker
-  listens on.
+  listens on ([#33](https://github.com/rodlibrary/IQViewer/pull/33)).
 * **CSV uploads:** the import wizard rejected every `.csv` file ("must be a file of type: text/plain"), because PHP
   reports CSV files as `text/csv`. Plain text and CSV files are both accepted now ([#30](https://github.com/rodlibrary/IQViewer/pull/30)).
 * **Integer columns on MySQL 8:** the table schema editor showed integer columns as text, and saving the editor
