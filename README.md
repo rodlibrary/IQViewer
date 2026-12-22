@@ -164,7 +164,8 @@ projects keep data in Docker volumes.
 
 **In the app.** Sign in as an administrator, create a **collection**, then use the import wizard (upload a file, or
 pick one already in the flat-files folder). Collections flagged as CMS use the record-type layouts so columns get
-their real names.
+their real names. The wizard accepts plain text or CSV files ending in `.txt`, `.dat`, `.csv` or `.tab`. After the
+import, the table's search index is built in the background, so search results can take a moment to appear.
 
 **The flat-files folder.** Files for the command-line imports go in `data/flatfiles/` on your computer; inside the
 container the same folder is `storage/app/flatfiles/`. Create `data/flatfiles` if it does not exist.
@@ -223,8 +224,8 @@ docker exec -it ccdt_php vendor/bin/phpunit --filter LargeImport     # import:la
 docker exec -it ccdt_php vendor/bin/phpunit --filter Dashboard       # data dashboard
 docker exec -it ccdt_php vendor/bin/phpunit tests/Unit               # unit tests only
 ```
-A green run ends with `OK (N tests, ...)`. If many tests fail with database errors, see Troubleshooting
-("Tests cannot connect or `css_testing` is missing").
+A green run ends with `OK (N tests, ...)`; on `main` every test is expected to pass, as in the GitHub Actions run.
+If many tests fail with database errors, see Troubleshooting ("Tests cannot connect or `css_testing` is missing").
 
 **Chart service tests** (Python; run on your computer, no Docker needed):
 ```
@@ -278,6 +279,8 @@ First, always: `docker ps` (is everything running?), `docker logs ccdt_php` (the
 | "No records were found" | Wrong delimiter. Tab-delimited files need `--delimiter=tab`. Lines must start with a record type such as `1A`. |
 | "table ... already exists, record type ... was not imported" | The tables exist from an earlier import. Add `--replace` to drop and recreate them. |
 | Columns are named `Field0`, `Field1`, ... | The record type has no layout in the app's record-types table, or the file has more fields than the layout. Names beyond the layout are generated. Rename columns in the table editor or add the layout. |
+| "The flat file must be a plain text or CSV file" | The file is not plain text, for example an Excel workbook or a PDF. Save it as CSV or tab-delimited text and upload that. |
+| Search finds nothing in a table imported with the wizard | Tables imported through the wizard or a CMS upload from Oct 23, 2026 until the [Unreleased](#unreleased) fixes (including v1.0.0 and v1.0.1) have no search index. Build it once: `docker exec -it ccdt_php php artisan table:create:search <table name>`. The job runs on the queue; large tables take a while. |
 | Numbers or zip codes look wrong | A column is numeric only if every value is digits without a leading zero; otherwise it stays text on purpose. A single bad value anywhere in the file makes the column text. |
 | A very large import is slow or the machine runs out of disk | Imports are limited by disk and database speed. Give Docker more memory/disk, use `--chunk` between 5,000 and 20,000, and check free space (`docker system df`). |
 
@@ -298,6 +301,7 @@ First, always: `docker ps` (is everything running?), `docker logs ccdt_php` (the
 | Symptom | Likely cause and fix |
 |---|---|
 | Tests cannot connect, or `css_testing` is missing | `setup.sql` only runs when MySQL starts with an empty volume. Create it: `docker-compose -f docker-compose.dev.yml exec database mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS css_testing"` (the root password is in `env/.env.mysql`). The tests create their own tables in it. |
+| `tikaConvertTest` or `FileViewHelperTest::testGetFileContents` fails | These tests need the Apache Tika container (port 9998). Check that `tika_service` is running (`docker ps`) and start it with `docker-compose -f docker-compose.dev.yml up -d tika`. |
 | Tests pass in the container but `phpunit` is not found on your computer | PHP is only installed in the container. Run tests with `docker exec`. |
 
 **Getting more help.** Collect: the exact command you ran, the last 30 lines of `docker logs ccdt_php`, the last
@@ -328,6 +332,26 @@ See [tools/README.md](tools/README.md).
 ## Changelog
 
 Newest first. Full notes and downloads are on the [Releases](https://github.com/rodlibrary/IQViewer/releases) page.
+
+### Unreleased
+
+Bug fixes on `main` since v1.0.1. With these, every PHP test passes in CI ([issue #9](https://github.com/rodlibrary/IQViewer/issues/9)).
+
+* **Search after wizard imports:** tables imported through the import wizard or a CMS upload were never given a
+  search index, so search found nothing in them. The index is built again after each import, in MySQL, without
+  loading rows into PHP ([#32](https://github.com/rodlibrary/IQViewer/pull/32)). `php artisan table:create:search` also works again: its job went to a queue no worker
+  listens on.
+* **CSV uploads:** the import wizard rejected every `.csv` file ("must be a file of type: text/plain"), because PHP
+  reports CSV files as `text/csv`. Plain text and CSV files are both accepted now ([#30](https://github.com/rodlibrary/IQViewer/pull/30)).
+* **Integer columns on MySQL 8:** the table schema editor showed integer columns as text, and saving the editor
+  could convert them to `TEXT` ([#29](https://github.com/rodlibrary/IQViewer/pull/29)).
+* Tests updated for the column-typing rules (a column is integer only if every value is a plain integer; INT unless 10
+  digits) and the dashboard test setup ([#29](https://github.com/rodlibrary/IQViewer/pull/29), [#31](https://github.com/rodlibrary/IQViewer/pull/31)). New tests: non-text uploads are rejected, imported records are
+  searchable.
+* **Upgrading:** for tables imported through the wizard or a CMS upload since Oct 23, 2026 (v1.0.0 and v1.0.1
+  included), build the search index once:
+  `docker exec -it ccdt_php php artisan table:create:search <table name>`. Integer columns that were converted to
+  `TEXT` by saving the schema editor can be changed back in the editor.
 
 ### [v1.0.1](https://github.com/rodlibrary/IQViewer/releases/tag/v1.0.1) (2026-12-22)
 
