@@ -23,7 +23,8 @@ IQViewer is a fork of West Virginia's [Constituent Correspondence Data Tool](htt
 10. [Troubleshooting](#troubleshooting)
 11. [Production notes](#production-notes)
 12. [Tools and test data](#tools-and-test-data)
-13. [Contributing](#contributing)
+13. [Changelog](#changelog)
+14. [Contributing](#contributing)
 
 ## What is in this repository
 
@@ -313,6 +314,36 @@ errors in `data/logs/laravel.log`, and the output of `docker ps` and `git log --
   real exports.
 
 See [tools/README.md](tools/README.md).
+
+## Changelog
+
+Newest first. Full notes and downloads are on the [Releases](https://github.com/rodlibrary/IQViewer/releases) page.
+
+### [v1.0.1](https://github.com/rodlibrary/IQViewer/releases/tag/v1.0.1) (2026-12-22)
+
+Security and maintenance release; no new features or database changes.
+
+* **Security:** the site's JavaScript and CSS are rebuilt with current libraries: jQuery 3.2.1 → 3.8.0,
+  Bootstrap 3.3.7 → 3.4.3 (`bootstrap-sass`) and lodash 4.17.4 → 4.18.1. `npm audit` for `ccdt/` goes from 37
+  advisories to 0.
+* **Frontend build:** Laravel Mix is replaced by Vite. Compiled assets are now in `ccdt/public/build/`; the old
+  `public/js/app.js` and `public/css/app.css` are removed. Rebuild with `cd ccdt && npm ci && npm run build`
+  (Node 20.19+ or 22).
+* **Docker:** images use Node 22 instead of 18; the unused `gulp-cli` install is removed.
+* **charts-service:** fastapi 0.168.3 → 0.168.4.
+* **Upgrading:** deploy the new `ccdt/public/build/` folder. No migrations or `.env` changes.
+
+### [v1.0.0](https://github.com/rodlibrary/IQViewer/releases/tag/v1.0.0) (2026-12-21)
+
+First tagged release.
+
+* The application moved from `src/project-css` to `ccdt/` and runs on Laravel 9, PHP 8.2 and MySQL 8.
+* Typed large-dataset import (`import:large-dataset`).
+* [Chart builder](#chart-builder) and [data dashboard](#data-dashboard).
+* `tools/`: SCDIF generator and validator, Presidio PII pipeline, synthetic sample data.
+* Rewritten README, plus `docs/charts.md` and `docs/dashboard.md`.
+* CI updated for `ccdt/`, PHP 8.2 and MySQL 8; dependency security updates.
+* **Upgrading:** run `php artisan migrate`, then `php artisan dashboard:refresh --all`.
 
 ## Contributing
 
