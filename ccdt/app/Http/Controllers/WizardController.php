@@ -120,7 +120,8 @@ class WizardController extends Controller
         $rules = array(
             'imprtTblNme' => 'required|unique:tables,tblNme|max:30|min:6|alpha_num',
             'colID' => 'required|Integer',
-            'fltFile' => 'required|file|mimetypes:text/plain|mimes:txt,dat,csv,tab',
+            // PHP's fileinfo reports .csv files as text/csv, so both are accepted.
+            'fltFile' => 'required|file|mimetypes:text/plain,text/csv|mimes:txt,dat,csv,tab',
         );
 
         //Customize the error messages
@@ -134,7 +135,7 @@ class WizardController extends Controller
             'colID.Integer' => 'Please select an existing collection',
             'fltFile.required' => 'Please select a valid flat file',
             'fltFile.file' => 'Please select a valid flat file',
-            'fltFile.mimetypes' => 'The flat file must be a file of type: text/plain.',
+            'fltFile.mimetypes' => 'The flat file must be a plain text or CSV file.',
             'fltFile.mimes' => 'The flat file must have an extension: txt, dat, csv, tab.',
         );
 
@@ -228,7 +229,8 @@ class WizardController extends Controller
         //Rules for validation
         $rules = array(
             'colID' => 'required|Integer',
-            'cmsFile' => 'required|file|mimetypes:text/plain|mimes:txt,dat,csv,tab',
+            // PHP's fileinfo reports .csv files as text/csv, so both are accepted.
+            'cmsFile' => 'required|file|mimetypes:text/plain,text/csv|mimes:txt,dat,csv,tab',
         );
 
         //Customize the error messages
@@ -237,7 +239,7 @@ class WizardController extends Controller
             'colID.Integer' => 'Please select an existing collection',
             'cmsFile.required' => 'Please select a valid cms file',
             'cmsFile.file' => 'Please select a valid cms file',
-            'cmsFile.mimetypes' => 'The cms file must be a file of type: text/plain.',
+            'cmsFile.mimetypes' => 'The cms file must be a plain text or CSV file.',
             'cmsFile.mimes' => 'The cms file must have an extension: txt, dat, csv, tab.',
         );
 

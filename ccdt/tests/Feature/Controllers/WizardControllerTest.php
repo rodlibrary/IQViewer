@@ -98,7 +98,24 @@
               ->press('Import')
               ->assertResponseStatus(200)
               ->see('mlb_players.csv has been queued for import to')
-              ->see('table. It will be available shortly.');               
+              ->see('table. It will be available shortly.');
+      }
+
+      public function testFlatFileUploadRejectsNonTextFile() {
+         // Generate Test Collection
+         $this->testHelper->createCollection($this->colName);
+
+         // text/plain and text/csv are accepted; anything else (here a PDF) is not
+         $this->actingAs($this->admin)
+              ->visit('admin/wizard/import/collection/1')
+              ->see('Import Flatfile Collection')
+              ->type($this->tableName, 'imprtTblNme')
+              ->type('1', 'colID')
+              ->attach('./storage/app/files/test/fake_socials.pdf', 'fltFile')
+              ->press('Import')
+              ->assertResponseStatus(200)
+              ->see('The flat file must be a plain text or CSV file.')
+              ->dontSee('has been queued for import to');
       }
 
       public function testCMSFileFileUpload() {
