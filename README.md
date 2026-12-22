@@ -9,6 +9,15 @@ IQViewer is a fork of West Virginia's [Constituent Correspondence Data Tool](htt
 * Daniel Hartwig, Advisor
 * Matt Lawson, Advisor
 
+## Demo presentation
+
+A recorded walkthrough of IQViewer by Logan Witzenburg:
+
+* [Watch the presentation video](IQViewer%20Presentation%20-%20Logan%20Witzenburg/Presentation%20Video.mp4) (MP4, about 23 MB)
+* [Listen to the audio-only version](IQViewer%20Presentation%20-%20Logan%20Witzenburg/Presentation%20%28Audio%20Only%29.m4a) (M4A, about 14 MB)
+* Download both as one zip (`IQViewer-<version>-presentation.zip`, about 38 MB) from the
+  [latest release](https://github.com/rodlibrary/IQViewer/releases/latest)
+
 ## Contents
 
 1. [What is in this repository](#what-is-in-this-repository)
@@ -40,6 +49,7 @@ IQViewer is a fork of West Virginia's [Constituent Correspondence Data Tool](htt
 | `mysql-files/setup.sql` | Creates the `css` and `css_testing` databases the first time MySQL starts |
 | `tools/` | Standalone Python tools: synthetic SCDIF test data, sample data and the Presidio PII pipeline |
 | `docs/` | Documentation, including [docs/charts.md](docs/charts.md) |
+| `IQViewer Presentation - Logan Witzenburg/` | The [demo presentation](#demo-presentation) (video and audio only) |
 
 The `data/` folder (created on first start, not committed) holds what the app container shares with your computer:
 `data/flatfiles` (files to import), `data/exports`, `data/logs` and `data/vendor` (PHP packages).
