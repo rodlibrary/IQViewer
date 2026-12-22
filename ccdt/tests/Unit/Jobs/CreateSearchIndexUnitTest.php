@@ -57,5 +57,32 @@
         $this->assertNotNull($record[0]->srchindex);        
     }  
 
+    /** @test */
+    public function test_indexed_records_are_searchable() {
+        $this->testHelper->createCollectionWithTable($this->colName, $this->tableName);
+        $this->testHelper->insertTestRecord($this->tableName, 'Zebulon', 'Quimbyfield');
+        $this->testHelper->seedTestTable($this->tableName, 20);
+
+        (new CreateSearchIndex($this->tableName))->handle();
+
+        // every record is indexed, in lower case
+        $this->assertEquals(0, \DB::table($this->tableName)->whereNull('srchindex')->count());
+        $this->assertStringContainsString('quimbyfield', \DB::table($this->tableName)->where('id', 1)->value('srchindex'));
+
+        // and the full-text search used by the data view finds the record
+        $table = \App\Models\Table::where('tblNme', $this->tableName)->first();
+        $this->assertEquals(1, $table->fullTextQuery('Quimbyfield', 1, 10)->count());
+    }
+
+    /** @test */
+    public function test_missing_table_is_ignored() {
+        $before = \DB::table('tables')->count();
+
+        (new CreateSearchIndex('NotATable'))->handle();
+
+        // no tables record is created for a table that does not exist
+        $this->assertEquals($before, \DB::table('tables')->count());
+    }
+
   }
 ?>

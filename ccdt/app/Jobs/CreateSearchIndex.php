@@ -7,6 +7,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Schema;
+use App\Adapters\SearchIndexAdapter;
 
 /**
  * Modified CreateSearchIndex that works with the 3 ways to import files.
@@ -28,7 +30,14 @@ public function __construct(string $tblNme)
 
 public function handle(): void
 {
-    // Zero-op execution to avoid container SIGKILL memory limits
+    // Build the search index for every record. SearchIndexAdapter does the work
+    // in MySQL (UPDATE ... SET srchindex = LOWER(CONCAT_WS(...))) in 50,000-row
+    // id ranges, so no rows are loaded into PHP memory.
+    $cleanTable = trim($this->tblNme, "`");
+    if (!Schema::hasTable($cleanTable)) {
+        return;
+    }
+    (new SearchIndexAdapter)->process($cleanTable);
 }
 }
 // -----------------------------------------
