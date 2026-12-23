@@ -352,6 +352,17 @@ See [tools/README.md](tools/README.md).
 
 Newest first. Full notes and downloads are on the [Releases](https://github.com/rodlibrary/IQViewer/releases) page.
 
+### [v1.1.1](https://github.com/rodlibrary/IQViewer/releases/tag/v1.1.1) (2026-12-23)
+
+Small follow-up to v1.1.0 that makes the maps work for any state. No database changes; deploy the code and rebuild
+the `app` container (the `charts` container is unchanged).
+
+* **Pick any state on a county map:** "Zoom to one state" is now a list of every state and DC, and a zoomed map counts
+  only that state's records (the state field may hold the code or the name).
+* **Home state setting:** the ready-made county charts (map, topic and year heatmaps, sentiment) follow
+  `CHARTS_HOME_STATE` (default `IA`; for example `MO` or `"New Hampshire"`, empty for none) instead of being Iowa-only.
+  See [docs/analytics.md](docs/analytics.md#choosing-your-state).
+
 ### [v1.1.0](https://github.com/rodlibrary/IQViewer/releases/tag/v1.1.0) (2026-12-23)
 
 New analytics in the chart builder; see [docs/analytics.md](docs/analytics.md). Run `php artisan migrate` and rebuild
