@@ -162,7 +162,7 @@ projects keep data in Docker volumes.
   `high`, `default` and `low`; time limit 24 hours per job; three tries). Without them, imports never finish.
 * **Tika** (`TIKA_HOST`, `TIKA_PORT`) extracts text from uploaded documents.
 * **Chart builder.** Optional settings (`CHARTS_SERVICE_URL`, `CHARTS_SERVICE_TOKEN`, a read-only database user,
-  `CHARTS_ADMIN_ONLY`, `CHARTS_INDEX_ON_IMPORT`, `CHARTS_SUMMARY_ON_IMPORT`) are listed in
+  `CHARTS_ADMIN_ONLY`, `CHARTS_INDEX_ON_IMPORT`, `CHARTS_SUMMARY_ON_IMPORT`, `CHARTS_HOME_STATE`) are listed in
   [docs/charts.md](docs/charts.md#setup).
 * **Do not commit real passwords.** The files in `env/` are committed to this public repository and hold
   development values only. Treat every value in them, including `APP_KEY` and the database passwords, as public.
@@ -212,8 +212,8 @@ use, performance and the optional settings.
 
 ### Heatmaps, maps and sentiment
 
-The chart builder also draws topic-by-time heatmaps, US state and county maps (with Iowa county charts ready-made),
-day-of-week and month-of-year patterns, and sentiment scored locally (no text leaves your servers). After `git pull`:
+The chart builder also draws topic-by-time heatmaps, US state and county maps (with county charts for a home state ready-made, Iowa by default),
+day-of-week and month-of-year patterns (pick any state; set `CHARTS_HOME_STATE` for the ready-made county charts), and sentiment scored locally (no text leaves your servers). After `git pull`:
 ```
 docker exec -it ccdt_php php artisan migrate
 docker-compose -f docker-compose.dev.yml up -d --build charts app

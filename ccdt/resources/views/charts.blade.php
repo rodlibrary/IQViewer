@@ -142,8 +142,8 @@
             <option value="state">State</option>
             <option value="county">County (also pick the state field under "Split by")</option>
           </select>
-          <label for="cb-region" class="small" style="margin-top:6px">Zoom to one state (optional, county maps)</label>
-          <input type="text" id="cb-region" class="form-control input-sm" maxlength="30" placeholder="e.g. IA or Iowa">
+          <label for="cb-region" id="cb-region-label" class="small" style="margin-top:6px">Zoom to one state <small>(county maps; counts only that state's records)</small></label>
+          <select id="cb-region" class="form-control input-sm"></select>
         </div>
 
         <div class="form-group" id="cb-heat-wrap" style="display:none">
@@ -259,6 +259,14 @@
   function isNumericRef(v) { var r = ref(v); var set = r.src === 'b' && meta.other ? meta.other.columns : meta.columns; return !!(set[r.column] && set[r.column].numeric); }
 
   // ---- layout rules per chart type
+  var homeState = '';
+  // pick a state in the zoom list by its code or its name (older saved charts may hold either)
+  function setRegion(v) {
+    var sel = $('cb-region'); sel.value = v;
+    if (v && sel.value !== v) {
+      Array.prototype.forEach.call(sel.options, function (o) { if (o.textContent.toLowerCase() === String(v).toLowerCase()) { sel.value = o.value; } });
+    }
+  }
   function layout() {
     var c = $('cb-chart').value, hist = c === 'hist', days = hist && $('cb-xmode').value === 'days';
     $('cb-xmode-wrap').style.display = hist ? '' : 'none';
@@ -268,7 +276,7 @@
     $('cb-group-wrap').style.display = ['line', 'stacked', 'heatmap'].indexOf(c) >= 0 || county ? '' : 'none';
     $('cb-limit-wrap').style.display = ['bar', 'hbar', 'stacked', 'heatmap'].indexOf(c) >= 0 ? '' : 'none';
     $('cb-geo-wrap').style.display = map ? '' : 'none';
-    $('cb-region').style.display = county ? '' : 'none';
+    $('cb-region').style.display = $('cb-region-label').style.display = county ? '' : 'none';
     $('cb-heat-wrap').style.display = c === 'heatmap' ? '' : 'none';
     $('cb-bucket-wrap').style.display = hist || map ? 'none' : '';
     $('cb-x-label').textContent = days ? 'From (start date field)' : (c === 'line' ? 'Date field' : (map ? ($('cb-geo').value === 'county' ? 'County field' : 'State field') : 'X axis field'));
@@ -294,7 +302,7 @@
         spec.x = { kind: 'days_between', from: f.column, from_src: f.src, to: t.column, to_src: t.src, cap: 365, bin: +$('cb-bin').value };
       } else { var xr = ref($('cb-x').value); spec.x = { column: xr.column, src: xr.src, bin: +$('cb-bin').value }; }
     } else { var xc = ref($('cb-x').value); spec.x = { column: xc.column, src: xc.src, bucket: c === 'map' ? 'none' : $('cb-bucket').value }; }
-    if (c === 'map') { spec.geo = $('cb-geo').value; if (spec.geo === 'county' && $('cb-region').value.trim()) { spec.region = $('cb-region').value.trim(); } }
+    if (c === 'map') { spec.geo = $('cb-geo').value; if (spec.geo === 'county' && $('cb-region').value) { spec.region = $('cb-region').value; } }
     if (c === 'heatmap') { spec.rows = +$('cb-rows').value || 25; if ($('cb-scale').value === 'row') { spec.scale = 'row'; } }
     if ((['line', 'stacked', 'heatmap'].indexOf(c) >= 0 || (c === 'map' && spec.geo === 'county')) && $('cb-group').value) { var g = ref($('cb-group').value); spec.group = { column: g.column, src: g.src }; }
     var jk = joinKey();
@@ -323,7 +331,7 @@
     if (spec.join && meta.other) { selectKey(spec.join.left, spec.join.right); }
     $('cb-chart').value = spec.chart || 'bar';
     $('cb-geo').value = spec.geo || 'state';
-    $('cb-region').value = spec.region || '';
+    setRegion(spec.region || '');
     $('cb-rows').value = spec.rows || 25;
     $('cb-scale').value = spec.scale === 'row' ? 'row' : 'none';
     $('cb-measure').value = (spec.measure && spec.measure.fn) || 'count';
@@ -415,6 +423,9 @@
             '). Use "Sentiment score" with Average, or split by "Sentiment label". Charts that use them count scored letters only.';
           sn.style.display = '';
         } else { sn.style.display = 'none'; }
+        var rs = $('cb-region'); rs.innerHTML = '<option value="">The whole US</option>';
+        (d.states || []).forEach(function (st) { var o = document.createElement('option'); o.value = st.code; o.textContent = st.name; rs.appendChild(o); });
+        homeState = d.home_state || '';
         refreshColumns();
         if (then) { then(); }
       });
@@ -482,6 +493,8 @@
 
   // ---- wiring
   ['cb-chart', 'cb-xmode', 'cb-measure', 'cb-geo'].forEach(function (id) { $(id).addEventListener('change', function () { layout(); schedule(); }); });
+  // a county map of the whole US is rarely wanted first: start from the home state, which can be changed or cleared
+  $('cb-geo').addEventListener('change', function () { if (this.value === 'county' && !$('cb-region').value && homeState) { setRegion(homeState); layout(); } });
   ['cb-x', 'cb-to', 'cb-bucket', 'cb-bin', 'cb-group', 'cb-measure-col', 'cb-limit', 'cb-title', 'cb-region', 'cb-rows', 'cb-scale'].forEach(function (id) {
     $(id).addEventListener('change', schedule);
   });

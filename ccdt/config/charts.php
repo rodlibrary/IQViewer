@@ -141,6 +141,13 @@ return [
     ],
 
     /*
+    | The state whose county charts (map, topic and year heatmaps, sentiment) are offered ready-made.
+    | A two-letter code or a name, for example IA or "Iowa"; empty for none. Any state can still be
+    | chosen by hand in the chart builder ("Zoom to state").
+    */
+    'home_state' => env('CHARTS_HOME_STATE', 'IA'),
+
+    /*
     | Heatmap and map limits (see docs/analytics.md).
     */
     'max_heatmap_rows' => 100,

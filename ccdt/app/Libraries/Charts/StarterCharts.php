@@ -126,12 +126,6 @@ class StarterCharts
                 'spec' => ['chart' => 'map', 'geo' => 'county', 'x' => ['column' => '{county}'], 'group' => ['column' => '{state}'], 'measure' => ['fn' => 'count']],
             ],
             [
-                'id' => 'iowa_addresses_county_map', 'label' => 'Iowa: map of addresses by county',
-                'needs' => ['state', 'county'],
-                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => 'IA', 'x' => ['column' => '{county}'], 'group' => ['column' => '{state}'],
-                           'measure' => ['fn' => 'count'], 'filters' => [['column' => '{state}', 'op' => 'in', 'value' => 'IA,Iowa']]],
-            ],
-            [
                 'id' => 'addresses_by_state', 'label' => 'Addresses by state (top 20)',
                 'needs' => ['state'],
                 'spec' => ['chart' => 'hbar', 'x' => ['column' => '{state}'], 'measure' => ['fn' => 'count'], 'limit' => 20],
@@ -140,15 +134,16 @@ class StarterCharts
     }
 
     /**
-     * @param string[] $columnNames column names of the table
+     * @param string[]   $columnNames column names of the table
+     * @param array|null $state       the home state (UsStates::find()): adds that state's county charts
      * @return array list of ['id', 'label', 'spec'] with real column names filled in
      */
-    public static function forColumns(array $columnNames)
+    public static function forColumns(array $columnNames, array $state = null)
     {
         $resolved = self::resolve($columnNames);
 
         $out = [];
-        foreach (self::definitions() as $def) {
+        foreach (array_merge(self::definitions(), self::stateDefinitions($state)) as $def) {
             $ok = true;
             foreach ($def['needs'] as $role) {
                 if (!isset($resolved[$role])) {
@@ -201,9 +196,10 @@ class StarterCharts
      *
      * @param string[] $namesA columns of the main table
      * @param string[] $namesB columns of the joined table
+     * @param array|null $state the home state (UsStates::find()): adds that state's county charts
      * @return array list of ['id', 'label', 'spec'] (each spec has a "join")
      */
-    public static function forJoin(array $namesA, array $namesB)
+    public static function forJoin(array $namesA, array $namesB, array $state = null)
     {
         $out = [];
         $seen = [];
@@ -212,7 +208,7 @@ class StarterCharts
             $b = $swap ? $namesA : $namesB;
             $ra = self::resolve($a);
             $rb = self::resolve($b);
-            foreach (self::joinDefinitions() as $def) {
+            foreach (array_merge(self::joinDefinitions(), self::stateJoinDefinitions($state)) as $def) {
                 if (isset($seen[$def['id']]) || ($swap && !empty($def['a_only']))) {
                     continue;   // sentiment fields exist only on the main table, so those charts are not swapped
                 }
@@ -280,53 +276,78 @@ class StarterCharts
                            'group' => ['column' => '{b.state}', 'src' => 'b'], 'measure' => ['fn' => 'count']],
             ],
             [
-                'id' => 'iowa_comms_county_map', 'label' => 'Iowa: map of communications by county',
-                'needs_a' => ['date_in'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
-                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => 'IA', 'x' => ['column' => '{b.county}', 'src' => 'b'],
-                           'group' => ['column' => '{b.state}', 'src' => 'b'], 'measure' => ['fn' => 'count'], 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
-            ],
-            [
-                'id' => 'iowa_topics_by_county', 'label' => 'Iowa: heatmap of topic codes by county',
-                'needs_a' => ['comm_code'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
-                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.comm_code}', 'src' => 'a'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
-                           'measure' => ['fn' => 'count'], 'limit' => 15, 'rows' => 99, 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
-            ],
-            [
-                'id' => 'iowa_topics_by_county_row', 'label' => 'Iowa: topic codes by county (each county against its own peak)',
-                'needs_a' => ['comm_code'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
-                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.comm_code}', 'src' => 'a'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
-                           'measure' => ['fn' => 'count'], 'limit' => 15, 'rows' => 99, 'scale' => 'row', 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
-            ],
-            [
-                'id' => 'iowa_counties_by_year', 'label' => 'Iowa: heatmap of counties by year',
-                'needs_a' => ['date_in'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
-                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.date_in}', 'src' => 'a', 'bucket' => 'year'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
-                           'measure' => ['fn' => 'count'], 'rows' => 99, 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
-            ],
-            [
                 'id' => 'sentiment_state_map', 'label' => 'Map: average sentiment by state', 'a_only' => true,
                 'needs_a' => ['sent_score'], 'needs_b' => ['state'], 'keys' => ['address_id'],
                 'spec' => ['chart' => 'map', 'geo' => 'state', 'x' => ['column' => '{b.state}', 'src' => 'b'],
                            'measure' => ['fn' => 'avg', 'column' => '{a.sent_score}', 'src' => 'a']],
             ],
             [
-                'id' => 'iowa_sentiment_county_map', 'label' => 'Iowa: map of average sentiment by county', 'a_only' => true,
-                'needs_a' => ['sent_score'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
-                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => 'IA', 'x' => ['column' => '{b.county}', 'src' => 'b'],
-                           'group' => ['column' => '{b.state}', 'src' => 'b'], 'measure' => ['fn' => 'avg', 'column' => '{a.sent_score}', 'src' => 'a'],
-                           'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
-            ],
-            [
-                'id' => 'iowa_sentiment_by_county_topic', 'label' => 'Iowa: heatmap of average sentiment by county and topic', 'a_only' => true,
-                'needs_a' => ['comm_code', 'sent_score'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
-                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.comm_code}', 'src' => 'a'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
-                           'measure' => ['fn' => 'avg', 'column' => '{a.sent_score}', 'src' => 'a'], 'limit' => 12, 'rows' => 99, 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
-            ],
-            [
                 'id' => 'comms_by_workflow_type', 'label' => 'Communications by workflow type',
                 'needs_a' => ['date_in'], 'needs_b' => ['wf_type'], 'keys' => ['workflow_id'],
                 'spec' => ['chart' => 'hbar', 'x' => ['column' => '{b.wf_type}', 'src' => 'b'], 'measure' => ['fn' => 'count'], 'limit' => 20],
             ],
+        ];
+    }
+
+    /**
+     * County charts for the home state (config charts.home_state). Maps zoom to the state, which also limits
+     * them to its records; the heatmaps filter on the state field holding its code or its name.
+     */
+    private static function stateDefinitions(array $st = null)
+    {
+        if (!$st) {
+            return [];
+        }
+        $n = $st['name'];
+        return [
+            [
+                'id' => 'home_addresses_county_map', 'label' => "{$n}: map of addresses by county",
+                'needs' => ['state', 'county'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => $st['code'], 'x' => ['column' => '{county}'],
+                           'group' => ['column' => '{state}'], 'measure' => ['fn' => 'count']],
+            ],
+        ];
+    }
+
+    private static function stateJoinDefinitions(array $st = null)
+    {
+        if (!$st) {
+            return [];
+        }
+        $n = $st['name'];
+        $f = ['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => implode(',', UsStates::values($st))];
+        $county = ['column' => '{b.county}', 'src' => 'b'];
+        $stateF = ['column' => '{b.state}', 'src' => 'b'];
+        $topic = ['column' => '{a.comm_code}', 'src' => 'a'];
+        $score = ['fn' => 'avg', 'column' => '{a.sent_score}', 'src' => 'a'];
+        $b = ['needs_b' => ['state', 'county'], 'keys' => ['address_id']];
+        return [
+            array_merge($b, [
+                'id' => 'home_comms_county_map', 'label' => "{$n}: map of communications by county", 'needs_a' => ['date_in'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => $st['code'], 'x' => $county, 'group' => $stateF, 'measure' => ['fn' => 'count']],
+            ]),
+            array_merge($b, [
+                'id' => 'home_topics_by_county', 'label' => "{$n}: heatmap of topic codes by county", 'needs_a' => ['comm_code'],
+                'spec' => ['chart' => 'heatmap', 'x' => $topic, 'group' => $county, 'measure' => ['fn' => 'count'], 'limit' => 15, 'rows' => 99, 'filters' => [$f]],
+            ]),
+            array_merge($b, [
+                'id' => 'home_topics_by_county_row', 'label' => "{$n}: topic codes by county (each county against its own peak)", 'needs_a' => ['comm_code'],
+                'spec' => ['chart' => 'heatmap', 'x' => $topic, 'group' => $county, 'measure' => ['fn' => 'count'], 'limit' => 15, 'rows' => 99, 'scale' => 'row', 'filters' => [$f]],
+            ]),
+            array_merge($b, [
+                'id' => 'home_counties_by_year', 'label' => "{$n}: heatmap of counties by year", 'needs_a' => ['date_in'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.date_in}', 'src' => 'a', 'bucket' => 'year'], 'group' => $county,
+                           'measure' => ['fn' => 'count'], 'rows' => 99, 'filters' => [$f]],
+            ]),
+            array_merge($b, [
+                'id' => 'home_sentiment_county_map', 'label' => "{$n}: map of average sentiment by county", 'a_only' => true, 'needs_a' => ['sent_score'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => $st['code'], 'x' => $county, 'group' => $stateF, 'measure' => $score],
+            ]),
+            array_merge($b, [
+                'id' => 'home_sentiment_by_county_topic', 'label' => "{$n}: heatmap of average sentiment by county and topic", 'a_only' => true,
+                'needs_a' => ['comm_code', 'sent_score'],
+                'spec' => ['chart' => 'heatmap', 'x' => $topic, 'group' => $county, 'measure' => $score, 'limit' => 12, 'rows' => 99, 'filters' => [$f]],
+            ]),
         ];
     }
 

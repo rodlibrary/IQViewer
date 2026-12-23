@@ -207,9 +207,10 @@ class ChartAnalyticsUnitTest extends TestCase
     public function testRegionIsAPlainStateNameOrCode() {
         $b = $this->withAddress();
         $this->assertSame('IA', $b->normalize($this->countyMap(['region' => ' IA ']))['region']);
-        $this->assertSame('Iowa', $b->normalize($this->countyMap(['region' => 'Iowa']))['region']);
+        $this->assertSame('IA', $b->normalize($this->countyMap(['region' => 'Iowa']))['region']);   // a name becomes the code
+        $this->assertSame('MO', $b->normalize($this->countyMap(['region' => 'missouri']))['region']);
         $this->assertNull($b->normalize($this->countyMap(['region' => '']))['region']);
-        foreach (["IA'; DROP TABLE x;--", '<script>', 'A', str_repeat('x', 40), '12'] as $bad) {
+        foreach (["IA'; DROP TABLE x;--", '<script>', 'A', str_repeat('x', 40), '12', 'Narnia', 'PR', 'Iowa County'] as $bad) {
             $this->assertRejected('two-letter code', function () use ($b, $bad) {
                 $b->normalize($this->countyMap(['region' => $bad]));
             });
@@ -352,5 +353,16 @@ class ChartAnalyticsUnitTest extends TestCase
         $spec = $b->normalize(['chart' => 'bar', 'x' => ['column' => 'status'], 'measure' => ['fn' => 'avg', 'column' => 'sentiment_score']]);
         $this->assertStringContainsString('AVG(a.`sentiment_score`)', $b->query($spec)['sql']);
         $this->assertStringNotContainsString('sentiment_scores', $b->query($spec)['sql']);
+    }
+
+    public function testZoomedCountyMapCountsOnlyThatStatesRecords()
+    {
+        $b = $this->withAddress();
+        $q = $b->query($b->normalize($this->countyMap(['region' => 'Iowa'])), []);
+        $this->assertStringContainsString("b.`state_code` IN ('IA', 'Iowa')", $q['sql']);
+        $q = $b->query($b->normalize($this->countyMap(['region' => 'mo'])), []);
+        $this->assertStringContainsString("b.`state_code` IN ('MO', 'Missouri')", $q['sql']);
+        $q = $b->query($b->normalize($this->countyMap([])), []);
+        $this->assertStringNotContainsString(' IN (', $q['sql']);   // the whole-US map is not limited
     }
 }
