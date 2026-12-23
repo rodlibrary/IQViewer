@@ -40,7 +40,17 @@ class ChartRenderClient
             'footnote' => $shaped['suppressed'] > 0
                 ? $shaped['suppressed'] . ' cell(s) with fewer than ' . $shaped['min_cell_size'] . ' records are hidden'
                 : '',
+            'palette'  => isset($shaped['palette']) ? $shaped['palette'] : 'sequential',
+            'scale'    => isset($shaped['scale']) ? $shaped['scale'] : 'none',
         ];
+        if ($shaped['chart'] === 'map') {
+            $payload['geo'] = $shaped['geo'];
+            $payload['region'] = $shaped['region'];
+            $payload['agg'] = $shaped['agg'];
+            $payload['places'] = $shaped['places'];
+            $payload['x'] = [];            // the numbers table is for the page; the service draws from "places"
+            $payload['series'] = [];
+        }
 
         $headers = ['Content-Type: application/json', 'Accept: image/png'];
         if ($this->token !== '') {

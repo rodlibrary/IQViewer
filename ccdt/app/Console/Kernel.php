@@ -32,6 +32,7 @@ class Kernel extends ConsoleKernel
         Commands\indexTable::class,
         Commands\summaryTable::class,
         Commands\dashboardRefresh::class,
+        Commands\sentimentScore::class,
     ];
 
     /**

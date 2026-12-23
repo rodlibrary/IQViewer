@@ -382,7 +382,7 @@ class ChartQueryBuilderUnitTest extends TestCase
                 $seen[$s['id']] = true;
             }
         }
-        $this->assertCount(7, $seen, 'every starter chart was exercised against a table that offers it');
+        $this->assertCount(10, $seen, 'every starter chart was exercised against a table that offers it');
     }
 
     // ---------------- two tables combined

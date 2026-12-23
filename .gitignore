@@ -24,3 +24,6 @@ iq_policy_report_*.csv
 anonymized_*
 tools/pii/results/
 tools/pii/iq_results/
+__pycache__/
+*.pyc
+.pytest_cache/

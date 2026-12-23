@@ -54,6 +54,8 @@
           </div>
         </div>
 
+        <p class="help-block small" id="cb-sent-note" style="display:none"></p>
+
         <div class="form-group" id="cb-starter-wrap" style="display:none">
           <label for="cb-starter">Start from a ready-made chart</label>
           <select id="cb-starter" class="form-control"></select>
@@ -68,6 +70,7 @@
             <option value="stacked">Stacked bar</option>
             <option value="hist">Histogram</option>
             <option value="heatmap">Heatmap</option>
+            <option value="map">Map (US states or counties)</option>
           </select>
         </div>
 
@@ -95,6 +98,8 @@
             <option value="none">Don't group (use values as they are)</option>
             <option value="month">Month (YYYYMMDD date fields)</option>
             <option value="year">Year (YYYYMMDD date fields)</option>
+            <option value="weekday">Day of the week (Mon-Sun, all years together)</option>
+            <option value="month_of_year">Month of the year (Jan-Dec, all years together)</option>
           </select>
         </div>
 
@@ -129,6 +134,26 @@
           <label>Filters</label>
           <div id="cb-filters"></div>
           <button type="button" class="btn btn-default btn-xs" id="cb-add-filter">Add filter</button>
+        </div>
+
+        <div class="form-group" id="cb-geo-wrap" style="display:none">
+          <label for="cb-geo">Shade by</label>
+          <select id="cb-geo" class="form-control">
+            <option value="state">State</option>
+            <option value="county">County (also pick the state field under "Split by")</option>
+          </select>
+          <label for="cb-region" class="small" style="margin-top:6px">Zoom to one state (optional, county maps)</label>
+          <input type="text" id="cb-region" class="form-control input-sm" maxlength="30" placeholder="e.g. IA or Iowa">
+        </div>
+
+        <div class="form-group" id="cb-heat-wrap" style="display:none">
+          <label for="cb-rows">Rows to show <small>(up to 100)</small></label>
+          <input type="number" id="cb-rows" class="form-control" min="2" max="100" value="25">
+          <label for="cb-scale" class="small" style="margin-top:6px">Colour scale</label>
+          <select id="cb-scale" class="form-control input-sm">
+            <option value="none">One scale for the whole chart</option>
+            <option value="row">Each row against its own peak (shows when each row surges)</option>
+          </select>
         </div>
 
         <div class="form-group" id="cb-limit-wrap">
@@ -198,7 +223,7 @@
   function showMode() {
     if (!lastResult) { return; }
     var live = mode === 'live' && window.CCDTChart && lastResult.chart;
-    $('cb-viewmode').style.display = window.CCDTChart && lastResult.chart ? '' : 'none';
+    $('cb-viewmode').style.display = window.CCDTChart && lastResult.chart && lastResult.chart !== 'map' ? '' : 'none';
     $('cb-img').style.display = live ? 'none' : '';
     $('cb-live').style.display = live ? '' : 'none';
     $('cb-mode-image').classList.toggle('active', !live); $('cb-mode-image').setAttribute('aria-pressed', String(!live));
@@ -238,17 +263,25 @@
     var c = $('cb-chart').value, hist = c === 'hist', days = hist && $('cb-xmode').value === 'days';
     $('cb-xmode-wrap').style.display = hist ? '' : 'none';
     $('cb-to-wrap').style.display = days ? '' : 'none';
-    $('cb-bucket-wrap').style.display = hist ? 'none' : '';
     $('cb-bin-wrap').style.display = hist ? '' : 'none';
-    $('cb-group-wrap').style.display = ['line', 'stacked', 'heatmap'].indexOf(c) >= 0 ? '' : 'none';
+    var map = c === 'map', county = map && $('cb-geo').value === 'county';
+    $('cb-group-wrap').style.display = ['line', 'stacked', 'heatmap'].indexOf(c) >= 0 || county ? '' : 'none';
     $('cb-limit-wrap').style.display = ['bar', 'hbar', 'stacked', 'heatmap'].indexOf(c) >= 0 ? '' : 'none';
-    $('cb-x-label').textContent = days ? 'From (start date field)' : (c === 'line' ? 'Date field' : 'X axis field');
+    $('cb-geo-wrap').style.display = map ? '' : 'none';
+    $('cb-region').style.display = county ? '' : 'none';
+    $('cb-heat-wrap').style.display = c === 'heatmap' ? '' : 'none';
+    $('cb-bucket-wrap').style.display = hist || map ? 'none' : '';
+    $('cb-x-label').textContent = days ? 'From (start date field)' : (c === 'line' ? 'Date field' : (map ? ($('cb-geo').value === 'county' ? 'County field' : 'State field') : 'X axis field'));
     var bucket = $('cb-bucket');
     bucket.options[0].disabled = (c === 'line');
+    // weekday and month-of-year are cycles: they make no sense as a line over time
+    bucket.options[3].disabled = bucket.options[4].disabled = (c === 'line');
     if (c === 'line' && bucket.value === 'none') { bucket.value = 'month'; }
+    if (c === 'line' && (bucket.value === 'weekday' || bucket.value === 'month_of_year')) { bucket.value = 'month'; }
     $('cb-measure-col').style.display = $('cb-measure').value === 'count' ? 'none' : '';
     fillSelect($('cb-measure-col'), colNames($('cb-measure').value === 'sum' || $('cb-measure').value === 'avg'));
     fillSelect($('cb-x'), hist && !days ? colNames(true) : colNames(false));
+    fillSelect($('cb-to'), colNames(false));   // the end-date field of a days-between histogram
   }
 
   // ---- spec <-> form
@@ -260,8 +293,10 @@
         var f = ref($('cb-x').value), t = ref($('cb-to').value);
         spec.x = { kind: 'days_between', from: f.column, from_src: f.src, to: t.column, to_src: t.src, cap: 365, bin: +$('cb-bin').value };
       } else { var xr = ref($('cb-x').value); spec.x = { column: xr.column, src: xr.src, bin: +$('cb-bin').value }; }
-    } else { var xc = ref($('cb-x').value); spec.x = { column: xc.column, src: xc.src, bucket: $('cb-bucket').value }; }
-    if (['line', 'stacked', 'heatmap'].indexOf(c) >= 0 && $('cb-group').value) { var g = ref($('cb-group').value); spec.group = { column: g.column, src: g.src }; }
+    } else { var xc = ref($('cb-x').value); spec.x = { column: xc.column, src: xc.src, bucket: c === 'map' ? 'none' : $('cb-bucket').value }; }
+    if (c === 'map') { spec.geo = $('cb-geo').value; if (spec.geo === 'county' && $('cb-region').value.trim()) { spec.region = $('cb-region').value.trim(); } }
+    if (c === 'heatmap') { spec.rows = +$('cb-rows').value || 25; if ($('cb-scale').value === 'row') { spec.scale = 'row'; } }
+    if ((['line', 'stacked', 'heatmap'].indexOf(c) >= 0 || (c === 'map' && spec.geo === 'county')) && $('cb-group').value) { var g = ref($('cb-group').value); spec.group = { column: g.column, src: g.src }; }
     var jk = joinKey();
     if (meta.other && jk) { spec.join = { table_id: meta.other.id, left: jk.left, right: jk.right }; }
     spec.limit = +$('cb-limit').value || 20;
@@ -287,6 +322,10 @@
   function applySpecNow(spec) {
     if (spec.join && meta.other) { selectKey(spec.join.left, spec.join.right); }
     $('cb-chart').value = spec.chart || 'bar';
+    $('cb-geo').value = spec.geo || 'state';
+    $('cb-region').value = spec.region || '';
+    $('cb-rows').value = spec.rows || 25;
+    $('cb-scale').value = spec.scale === 'row' ? 'row' : 'none';
     $('cb-measure').value = (spec.measure && spec.measure.fn) || 'count';
     var days = spec.x && spec.x.kind === 'days_between';
     if (spec.chart === 'hist') { $('cb-xmode').value = days ? 'days' : 'number'; }
@@ -370,6 +409,12 @@
         $('cb-join-wrap').style.display = (d.joinable || []).length ? '' : 'none';
         $('cb-joinkey-wrap').style.display = 'none';
         $('cb-filters').innerHTML = '';
+        var sn = $('cb-sent-note'), si = d.sentiment || {};
+        if (si.scored) {
+          sn.textContent = 'Sentiment fields are available (' + Number(si.rows).toLocaleString() + ' letters scored' + (si.stale ? '; newer imports are not scored yet' : '') +
+            '). Use "Sentiment score" with Average, or split by "Sentiment label". Charts that use them count scored letters only.';
+          sn.style.display = '';
+        } else { sn.style.display = 'none'; }
         refreshColumns();
         if (then) { then(); }
       });
@@ -436,8 +481,8 @@
   }
 
   // ---- wiring
-  ['cb-chart', 'cb-xmode', 'cb-measure'].forEach(function (id) { $(id).addEventListener('change', function () { layout(); schedule(); }); });
-  ['cb-x', 'cb-to', 'cb-bucket', 'cb-bin', 'cb-group', 'cb-measure-col', 'cb-limit', 'cb-title'].forEach(function (id) {
+  ['cb-chart', 'cb-xmode', 'cb-measure', 'cb-geo'].forEach(function (id) { $(id).addEventListener('change', function () { layout(); schedule(); }); });
+  ['cb-x', 'cb-to', 'cb-bucket', 'cb-bin', 'cb-group', 'cb-measure-col', 'cb-limit', 'cb-title', 'cb-region', 'cb-rows', 'cb-scale'].forEach(function (id) {
     $(id).addEventListener('change', schedule);
   });
   $('cb-table').addEventListener('change', function () { loadTable(this.value); });

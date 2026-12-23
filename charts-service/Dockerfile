@@ -9,7 +9,8 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py render.py ./
+COPY app.py render.py geo.py sentiment.py ./
+COPY data ./data
 
 # run as an unprivileged user
 RUN useradd --system --no-create-home charts

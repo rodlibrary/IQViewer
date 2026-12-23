@@ -1,5 +1,8 @@
 # Chart builder
 
+> Heatmaps, maps (including Iowa counties), weekday / month-of-year patterns and sentiment are described in [analytics.md](analytics.md).
+
+
 A page for every signed-in user (**Charts** in the top menu, `/charts`) for drawing
 charts of an imported table, or of two tables of the same collection combined,
 with matplotlib: bar, ranked bar, line over time,

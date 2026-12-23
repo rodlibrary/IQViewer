@@ -56,7 +56,7 @@ A recorded series of walkthrough videos of IQViewer by Logan Witzenburg:
 | `scripts/` | Shell scripts the containers run: `startup-dev.sh`, `startup.sh`, `setup.sh`, `update.sh`, `cleanup-dev.sh` |
 | `mysql-files/setup.sql` | Creates the `css` and `css_testing` databases the first time MySQL starts |
 | `tools/` | Standalone Python tools: synthetic SCDIF test data, sample data and the Presidio PII pipeline |
-| `docs/` | Documentation, including [docs/charts.md](docs/charts.md) |
+| `docs/` | Documentation, including [docs/charts.md](docs/charts.md) and [docs/analytics.md](docs/analytics.md) |
 | `IQViewer Presentation - Logan Witzenburg/` | The [demo presentation](#demo-presentation) (video and audio only) |
 
 The `data/` folder (created on first start, not committed) holds what the app container shares with your computer:
@@ -209,6 +209,17 @@ docker-compose -f docker-compose.dev.yml up -d --build charts app
 Tables imported before the chart builder existed need their indexes built once
 (`php artisan table:create:index --all`). See [docs/charts.md](docs/charts.md) for how it works, what a chart may and may not
 use, performance and the optional settings.
+
+### Heatmaps, maps and sentiment
+
+The chart builder also draws topic-by-time heatmaps, US state and county maps (with Iowa county charts ready-made),
+day-of-week and month-of-year patterns, and sentiment scored locally (no text leaves your servers). After `git pull`:
+```
+docker exec -it ccdt_php php artisan migrate
+docker-compose -f docker-compose.dev.yml up -d --build charts app
+docker exec -it ccdt_php php artisan sentiment:score --all --queue
+```
+See [docs/analytics.md](docs/analytics.md), including how far to trust sentiment scores.
 
 ## Data dashboard
 

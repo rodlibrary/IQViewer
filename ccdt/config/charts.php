@@ -139,4 +139,25 @@ return [
         'max_other' => 6,
         'max_trends' => 4,
     ],
+
+    /*
+    | Heatmap and map limits (see docs/analytics.md).
+    */
+    'max_heatmap_rows' => 100,
+    'max_heatmap_cols' => 120,
+    'max_map_places'   => 4000,
+
+    /*
+    | Sentiment scoring. Letters are scored locally by the charts service
+    | (VADER lexicon, no external service); only the number is stored, in
+    | sentiment_scores. A letter scoring above +threshold is "Positive",
+    | below -threshold "Negative", otherwise "Neutral".
+    */
+    'sentiment' => [
+        'label_threshold' => 0.2,
+        'batch'           => 200,
+        // score new imports automatically (queue "low"); otherwise run "php artisan sentiment:score"
+        'on_import'       => env('SENTIMENT_ON_IMPORT', false),
+    ],
+
 ];
