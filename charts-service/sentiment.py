@@ -27,6 +27,9 @@ _SPLIT = re.compile(r"(?<=[.!?])\s+|\r?\n+")
 _analyzer = None
 
 
+_NUMBER = re.compile(r"(?<![\w.])#?\d[\d,]*(?![\w])")
+
+
 def _get():
     global _analyzer
     if _analyzer is None:
@@ -38,6 +41,11 @@ def _get():
 def score_text(text: Optional[str]) -> Optional[float]:
     """Mean sentence compound score in [-1, 1], or None when there is nothing to score."""
     if not text or not text.strip():
+        return None
+    # VADER's word list holds slang numbers ("143" = I love you, "182" = I hate you), so a bill,
+    # case or route number would move a letter's score: bare numbers carry no sentiment here
+    text = _NUMBER.sub(" ", text)
+    if not text.strip():
         return None
     sentences = [s for s in _SPLIT.split(text.strip()[:MAX_CHARS]) if s and s.strip()][:MAX_SENTENCES]
     if not sentences:

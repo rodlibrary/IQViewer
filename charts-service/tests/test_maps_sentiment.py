@@ -270,3 +270,13 @@ def test_sentiment_endpoint_requires_the_token_when_one_is_set(monkeypatch):
     assert client.post("/sentiment", json={"texts": ["fine"]}).status_code == 401
     assert client.post("/sentiment", json={"texts": ["fine"]}, headers={"X-Charts-Token": "s3cret"}).status_code == 200
     assert client.post("/render", json=map_payload()).status_code == 401
+
+
+def test_bare_numbers_do_not_move_the_score():
+    from sentiment import score_text
+    base = "The meeting is on Tuesday at noon in room 4."
+    for n in ("143", "182", "#143", "1,430"):
+        assert score_text(base + " Ref " + n) == score_text(base)
+    assert score_text("143") is None          # nothing left to score
+    assert score_text("I love the 143 bus route") == score_text("I love the bus route")
+    assert score_text("Version 3.14 is great") is not None

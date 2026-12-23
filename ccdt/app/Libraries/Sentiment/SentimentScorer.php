@@ -75,10 +75,15 @@ class SentimentScorer
                 $scores = $this->client->score($rows->pluck('t')->map(function ($t) { return (string) $t; })->all());
                 $insert = [];
                 foreach ($rows as $i => $r) {
-                    $insert[] = ['table_id' => $table->id, 'record_id' => $r->id, 'score' => max(-1, min(1, (float) $scores[$i]))];
                     $last = $r->id;
+                    if ($scores[$i] === null) {
+                        continue;   // blank or number-only text: nothing to score, so no score (not a neutral 0)
+                    }
+                    $insert[] = ['table_id' => $table->id, 'record_id' => $r->id, 'score' => max(-1, min(1, (float) $scores[$i]))];
                 }
-                DB::table('sentiment_scores')->insertOrIgnore($insert);
+                if ($insert) {
+                    DB::table('sentiment_scores')->insertOrIgnore($insert);
+                }
                 $run->rows_scored += count($insert);
                 $run->save();
                 if ($progress) {

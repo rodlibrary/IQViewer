@@ -281,6 +281,7 @@
     $('cb-measure-col').style.display = $('cb-measure').value === 'count' ? 'none' : '';
     fillSelect($('cb-measure-col'), colNames($('cb-measure').value === 'sum' || $('cb-measure').value === 'avg'));
     fillSelect($('cb-x'), hist && !days ? colNames(true) : colNames(false));
+    fillSelect($('cb-to'), colNames(false));   // the end-date field of a days-between histogram
   }
 
   // ---- spec <-> form
