@@ -27,6 +27,10 @@ class StarterCharts
         'state'      => ['state_code', 'state'],
         'user'       => ['user_id', 'staff'],
         'resp_type'  => ['response_type'],
+        'county'     => ['county'],
+        // virtual fields, present only once "php artisan sentiment:score" has run for the table
+        'sent_score' => ['sentiment_score'],
+        'sent_label' => ['sentiment_label'],
     ];
 
     /** The charts. "needs" lists the roles used; {role} placeholders in the spec are replaced by column names. */
@@ -65,6 +69,67 @@ class StarterCharts
                 'needs' => ['start_date', 'status', 'wf_type'],
                 'spec' => ['chart' => 'stacked', 'x' => ['column' => '{start_date}', 'bucket' => 'month'],
                            'group' => ['column' => '{status}'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'comms_by_weekday', 'label' => 'Communications by day of the week',
+                'needs' => ['date_in'],
+                'spec' => ['chart' => 'bar', 'x' => ['column' => '{date_in}', 'bucket' => 'weekday'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'comms_by_month_of_year', 'label' => 'Communications by month of the year (seasonality)',
+                'needs' => ['date_in'],
+                'spec' => ['chart' => 'bar', 'x' => ['column' => '{date_in}', 'bucket' => 'month_of_year'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'topics_by_year_heatmap', 'label' => 'Heatmap: topic codes by year (top 40)',
+                'needs' => ['date_in', 'comm_code'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{date_in}', 'bucket' => 'year'],
+                           'group' => ['column' => '{comm_code}'], 'measure' => ['fn' => 'count'], 'rows' => 40],
+            ],
+            [
+                'id' => 'topics_by_month_heatmap', 'label' => 'Heatmap: topic surges by month (each topic against its own peak)',
+                'needs' => ['date_in', 'comm_code'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{date_in}', 'bucket' => 'month'],
+                           'group' => ['column' => '{comm_code}'], 'measure' => ['fn' => 'count'], 'rows' => 25, 'scale' => 'row'],
+            ],
+            [
+                'id' => 'sentiment_over_time', 'label' => 'Average sentiment per year',
+                'needs' => ['date_in', 'sent_score'],
+                'spec' => ['chart' => 'line', 'x' => ['column' => '{date_in}', 'bucket' => 'year'],
+                           'measure' => ['fn' => 'avg', 'column' => '{sent_score}']],
+            ],
+            [
+                'id' => 'sentiment_by_topic', 'label' => 'Average sentiment by topic code (top 20)',
+                'needs' => ['comm_code', 'sent_score'],
+                'spec' => ['chart' => 'hbar', 'x' => ['column' => '{comm_code}'], 'measure' => ['fn' => 'avg', 'column' => '{sent_score}'], 'limit' => 20],
+            ],
+            [
+                'id' => 'sentiment_mix', 'label' => 'Positive, neutral and negative letters per year',
+                'needs' => ['date_in', 'sent_label'],
+                'spec' => ['chart' => 'stacked', 'x' => ['column' => '{date_in}', 'bucket' => 'year'],
+                           'group' => ['column' => '{sent_label}'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'sentiment_topic_year_heatmap', 'label' => 'Heatmap: average sentiment by topic and year',
+                'needs' => ['date_in', 'comm_code', 'sent_score'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{date_in}', 'bucket' => 'year'],
+                           'group' => ['column' => '{comm_code}'], 'measure' => ['fn' => 'avg', 'column' => '{sent_score}'], 'rows' => 30],
+            ],
+            [
+                'id' => 'addresses_state_map', 'label' => 'Map: addresses by state',
+                'needs' => ['state'],
+                'spec' => ['chart' => 'map', 'geo' => 'state', 'x' => ['column' => '{state}'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'addresses_county_map', 'label' => 'Map: addresses by county (whole US)',
+                'needs' => ['state', 'county'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'x' => ['column' => '{county}'], 'group' => ['column' => '{state}'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'iowa_addresses_county_map', 'label' => 'Iowa: map of addresses by county',
+                'needs' => ['state', 'county'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => 'IA', 'x' => ['column' => '{county}'], 'group' => ['column' => '{state}'],
+                           'measure' => ['fn' => 'count'], 'filters' => [['column' => '{state}', 'op' => 'in', 'value' => 'IA,Iowa']]],
             ],
             [
                 'id' => 'addresses_by_state', 'label' => 'Addresses by state (top 20)',
@@ -148,8 +213,8 @@ class StarterCharts
             $ra = self::resolve($a);
             $rb = self::resolve($b);
             foreach (self::joinDefinitions() as $def) {
-                if (isset($seen[$def['id']])) {
-                    continue;
+                if (isset($seen[$def['id']]) || ($swap && !empty($def['a_only']))) {
+                    continue;   // sentiment fields exist only on the main table, so those charts are not swapped
                 }
                 foreach ($def['needs_a'] as $role) {
                     if (!isset($ra[$role])) {
@@ -202,6 +267,60 @@ class StarterCharts
                 'needs_a' => ['comm_code'], 'needs_b' => ['date_in'], 'keys' => ['communication_id', 'correspondence_id'],
                 'spec' => ['chart' => 'line', 'x' => ['column' => '{b.date_in}', 'src' => 'b', 'bucket' => 'month'],
                            'group' => ['column' => '{a.comm_code}', 'src' => 'a'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'comms_state_map', 'label' => 'Map: communications by state',
+                'needs_a' => ['date_in'], 'needs_b' => ['state'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'map', 'geo' => 'state', 'x' => ['column' => '{b.state}', 'src' => 'b'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'comms_county_map', 'label' => 'Map: communications by county (whole US)',
+                'needs_a' => ['date_in'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'x' => ['column' => '{b.county}', 'src' => 'b'],
+                           'group' => ['column' => '{b.state}', 'src' => 'b'], 'measure' => ['fn' => 'count']],
+            ],
+            [
+                'id' => 'iowa_comms_county_map', 'label' => 'Iowa: map of communications by county',
+                'needs_a' => ['date_in'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => 'IA', 'x' => ['column' => '{b.county}', 'src' => 'b'],
+                           'group' => ['column' => '{b.state}', 'src' => 'b'], 'measure' => ['fn' => 'count'], 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
+            ],
+            [
+                'id' => 'iowa_topics_by_county', 'label' => 'Iowa: heatmap of topic codes by county',
+                'needs_a' => ['comm_code'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.comm_code}', 'src' => 'a'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
+                           'measure' => ['fn' => 'count'], 'limit' => 15, 'rows' => 99, 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
+            ],
+            [
+                'id' => 'iowa_topics_by_county_row', 'label' => 'Iowa: topic codes by county (each county against its own peak)',
+                'needs_a' => ['comm_code'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.comm_code}', 'src' => 'a'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
+                           'measure' => ['fn' => 'count'], 'limit' => 15, 'rows' => 99, 'scale' => 'row', 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
+            ],
+            [
+                'id' => 'iowa_counties_by_year', 'label' => 'Iowa: heatmap of counties by year',
+                'needs_a' => ['date_in'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.date_in}', 'src' => 'a', 'bucket' => 'year'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
+                           'measure' => ['fn' => 'count'], 'rows' => 99, 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
+            ],
+            [
+                'id' => 'sentiment_state_map', 'label' => 'Map: average sentiment by state', 'a_only' => true,
+                'needs_a' => ['sent_score'], 'needs_b' => ['state'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'map', 'geo' => 'state', 'x' => ['column' => '{b.state}', 'src' => 'b'],
+                           'measure' => ['fn' => 'avg', 'column' => '{a.sent_score}', 'src' => 'a']],
+            ],
+            [
+                'id' => 'iowa_sentiment_county_map', 'label' => 'Iowa: map of average sentiment by county', 'a_only' => true,
+                'needs_a' => ['sent_score'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'map', 'geo' => 'county', 'region' => 'IA', 'x' => ['column' => '{b.county}', 'src' => 'b'],
+                           'group' => ['column' => '{b.state}', 'src' => 'b'], 'measure' => ['fn' => 'avg', 'column' => '{a.sent_score}', 'src' => 'a'],
+                           'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
+            ],
+            [
+                'id' => 'iowa_sentiment_by_county_topic', 'label' => 'Iowa: heatmap of average sentiment by county and topic', 'a_only' => true,
+                'needs_a' => ['comm_code', 'sent_score'], 'needs_b' => ['state', 'county'], 'keys' => ['address_id'],
+                'spec' => ['chart' => 'heatmap', 'x' => ['column' => '{a.comm_code}', 'src' => 'a'], 'group' => ['column' => '{b.county}', 'src' => 'b'],
+                           'measure' => ['fn' => 'avg', 'column' => '{a.sent_score}', 'src' => 'a'], 'limit' => 12, 'rows' => 99, 'filters' => [['column' => '{b.state}', 'src' => 'b', 'op' => 'in', 'value' => 'IA,Iowa']]],
             ],
             [
                 'id' => 'comms_by_workflow_type', 'label' => 'Communications by workflow type',

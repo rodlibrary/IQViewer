@@ -4,6 +4,7 @@ namespace App\Libraries\Charts;
 
 use App\Helpers\TableIndexHelper;
 use App\Models\ChartSummary;
+use App\Models\SentimentRun;
 use App\Models\Table;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -96,12 +97,12 @@ class ChartService
     {
         $cfg = config('charts');
         if (!$join) {
-            return new ChartQueryBuilder($table->tblNme, $this->columnsFor($table), $cfg);
+            return new ChartQueryBuilder($table->tblNme, $this->columnsFor($table), $cfg, null, $this->sentimentFor($table));
         }
 
         $other = $this->joinTable($table, isset($join['table_id']) ? $join['table_id'] : null);
         $builder = new ChartQueryBuilder($table->tblNme, $this->columnsFor($table), $cfg,
-            ['table' => $other->tblNme, 'columns' => $this->columnsFor($other)]);
+            ['table' => $other->tblNme, 'columns' => $this->columnsFor($other)], $this->sentimentFor($table));
 
         // an unindexed join on millions of rows never finishes: refuse it up front
         $join = array_merge($join, $builder->checkJoin($join));   // validates the key columns
@@ -120,6 +121,35 @@ class ChartService
     }
 
     /**
+     * The sentiment_scores settings for a table, or null when it has no finished scoring run
+     * (the sentiment_score / sentiment_label fields then simply do not exist for it).
+     */
+    public function sentimentFor(Table $table)
+    {
+        try {
+            $run = SentimentRun::where('table_id', $table->id)->whereIn('status', ['done', 'stale'])->first();
+        } catch (\Throwable $e) {
+            return null;   // migration not run yet
+        }
+        return $run ? ['table_id' => $table->id, 'table' => 'sentiment_scores'] : null;
+    }
+
+    /** What the builder page says about scoring: whether it is available and how fresh it is. */
+    public function sentimentInfo(Table $table)
+    {
+        try {
+            $run = SentimentRun::where('table_id', $table->id)->first();
+        } catch (\Throwable $e) {
+            return ['scored' => false];
+        }
+        if (!$run || !in_array($run->status, ['done', 'stale'], true)) {
+            return ['scored' => false, 'status' => $run ? $run->status : null];
+        }
+        return ['scored' => true, 'rows' => (int) $run->rows_scored, 'column' => $run->text_column,
+                'finished_at' => (string) $run->finished_at, 'stale' => $run->status === 'stale'];
+    }
+
+    /**
      * Describe a table for the builder page: usable columns, starter charts and
      * the tables it can be combined with.
      */
@@ -130,6 +160,7 @@ class ChartService
         return [
             'columns'  => $columns,
             'starters' => StarterCharts::forColumns(array_keys($columns)),
+            'sentiment' => $this->sentimentInfo($table),
             'joinable' => $this->joinableTables($table)->map(function ($t) {
                 return ['id' => $t->id, 'name' => $t->tblNme];
             })->values()->all(),
@@ -145,7 +176,7 @@ class ChartService
     {
         $this->joinTable($main, $other->id);
         $a = new ChartQueryBuilder($main->tblNme, $this->columnsFor($main), config('charts'),
-            ['table' => $other->tblNme, 'columns' => $this->columnsFor($other)]);
+            ['table' => $other->tblNme, 'columns' => $this->columnsFor($other)], $this->sentimentFor($main));
         $colsA = $a->usableColumns('a');
         $colsB = $a->usableColumns('b');
         $idxA = $this->indexedColumns($main);
@@ -174,7 +205,14 @@ class ChartService
         $other = $join ? Table::find($join['table_id']) : null;
         return md5($table->tblNme . '|' . $table->updated_at . '|'
             . ($other ? $other->tblNme . '|' . $other->updated_at : '')
+            . '|' . $this->sentimentStamp($table)
             . '|' . json_encode($norm) . '|' . config('charts.min_cell_size'));
+    }
+
+    private function sentimentStamp(Table $table)
+    {
+        $info = $this->sentimentInfo($table);
+        return empty($info['scored']) ? '' : $info['finished_at'] . '|' . $info['rows'] . '|' . config('charts.sentiment.label_threshold');
     }
 
     /**

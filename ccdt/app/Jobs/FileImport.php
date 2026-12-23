@@ -84,6 +84,11 @@ class FileImport implements ShouldQueue
                 if (config('charts.dashboard_on_import')) {
                     RefreshDashboard::dispatch($this->tblNme)->onQueue('low')->delay(now()->addMinutes(2));
                 }
+                // scores no longer describe the letters: flag them, or rescore when asked to
+                \App\Libraries\Sentiment\SentimentScorer::markStale($table);
+                if (config('charts.sentiment.on_import')) {
+                    \App\Jobs\ScoreSentiment::dispatch($this->tblNme)->onQueue('low')->delay(now()->addMinutes(3));
+                }
             }
         } catch (\Throwable $e) {
             Log::warning("Import for table {$this->tblNme}: could not queue chart summaries: " . $e->getMessage());

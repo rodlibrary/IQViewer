@@ -28,29 +28,53 @@ use App\Helpers\TableIndexHelper;
  *
  * Spec format:
  *   {
- *     "chart":   "line|bar|hbar|stacked|hist|heatmap",
- *     "x":       {"column": "date_in", "bucket": "none|month|year", "bin": 1, "src": "a"}
+ *     "chart":   "line|bar|hbar|stacked|hist|heatmap|map",
+ *     "x":       {"column": "date_in", "bucket": "none|month|year|weekday|month_of_year", "bin": 1, "src": "a"}
  *             or {"kind": "days_between", "from": "date_in", "to": "date_out", "cap": 365, "bin": 1,
  *                 "from_src": "a", "to_src": "a"},
- *     "group":   {"column": "communication_type", "src": "a"},     (line, stacked, heatmap)
+ *     "group":   {"column": "communication_type", "src": "a"},     (line, stacked, heatmap, county map)
  *     "measure": {"fn": "count|count_distinct|sum|avg", "column": "...", "src": "a"},
  *     "filters": [{"column": "status", "op": "eq", "value": "C", "src": "a"}],
  *     "join":    {"left": "address_id", "right": "address_id"},    (optional; see below)
  *     "limit":   20,                                               (categories shown)
+ *     "rows":    25,                                               (heatmap: rows shown)
+ *     "scale":   "none|row",                                       (heatmap: colour each row against its own peak)
+ *     "geo":     "state|county", "region": "IA",                   (map: what to shade; zoom a county map to one state)
  *     "title":   "optional"
  *   }
+ *
+ * Heatmaps: x (a category or a month / year) across, "group" down, up to "rows" rows.
+ * Maps: x is the place field (a state code or name, or a county name). A county map
+ * also needs "group" = the state field, because county names repeat between states.
+ *
+ * Sentiment: when the main table has been scored (sentiment:score), it also offers two
+ * virtual fields, sentiment_score (-1..1, use "avg") and sentiment_label (Positive / Neutral /
+ * Negative). They are only available for the main table ("src": "a"); a chart that uses them
+ * counts scored records only.
  *
  * "src" says which table a column belongs to: "a" (default) is the main table,
  * "b" the table joined to it (inner join, a.left = b.right). Counts are counts
  * of joined rows. With no join the SQL has no table aliases.
  *
- * Written to run on PHP 7.3 (the version CCDT is built on).
+ * Plain PHP with no framework dependency (it still runs on the older PHP versions CCDT used).
  */
 class ChartQueryBuilder
 {
-    const CHARTS   = ['line', 'bar', 'hbar', 'stacked', 'hist', 'heatmap'];
+    const CHARTS   = ['line', 'bar', 'hbar', 'stacked', 'hist', 'heatmap', 'map'];
     const MEASURES = ['count', 'count_distinct', 'sum', 'avg'];
-    const BUCKETS  = ['none', 'month', 'year'];
+    const BUCKETS  = ['none', 'month', 'year', 'weekday', 'month_of_year'];
+    const SCALES   = ['none', 'row'];
+    const GEOS     = ['state', 'county'];
+
+    /** "Cycle" groupings: the position within a week / year, whatever the year. SQL value => label. */
+    const CYCLES = [
+        'weekday'       => [0 => 'Mon', 1 => 'Tue', 2 => 'Wed', 3 => 'Thu', 4 => 'Fri', 5 => 'Sat', 6 => 'Sun'],
+        'month_of_year' => [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'May', 6 => 'Jun',
+                            7 => 'Jul', 8 => 'Aug', 9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dec'],
+    ];
+
+    /** Virtual fields of a scored table (see sentiment:score), name => type. */
+    const SENTIMENT_COLUMNS = ['sentiment_score' => 'decimal(5,4)', 'sentiment_label' => 'varchar(8)'];
     const OPS      = ['eq', 'neq', 'in', 'gte', 'lte', 'between', 'prefix', 'blank', 'notblank'];
     const BINS     = [1, 7, 10, 30, 100, 1000];
 
@@ -64,15 +88,20 @@ class ChartQueryBuilder
     private $tables = ['a' => null, 'b' => null];
     private $cols = ['a' => [], 'b' => []];
     private $joined = false;
+    private $aliased = false;      // tables are written "name a" / "name b" / "scores s" and columns qualified
+    private $sentiment = null;     // ['table_id' => int, 'table' => scores table] when the main table is scored
+    private $virtual = [];         // virtual column name => true
     private $cfg;
 
     /**
-     * @param string $table   main table name (validated)
-     * @param array  $columns column name => MySQL column type (e.g. "int(11)", "varchar(30)")
-     * @param array  $config  overrides for config/charts.php values
-     * @param array  $join    optional second table: ['table' => name, 'columns' => name => type]
+     * @param string $table     main table name (validated)
+     * @param array  $columns   column name => MySQL column type (e.g. "int(11)", "varchar(30)")
+     * @param array  $config    overrides for config/charts.php values
+     * @param array  $join      optional second table: ['table' => name, 'columns' => name => type]
+     * @param array  $sentiment optional: ['table_id' => id of the main table, 'table' => name of the scores table];
+     *                          adds the virtual sentiment_score / sentiment_label fields to the main table
      */
-    public function __construct($table, array $columns, array $config = [], array $join = null)
+    public function __construct($table, array $columns, array $config = [], array $join = null, array $sentiment = null)
     {
         $this->tables['a'] = $this->checkTableName($table);
         $this->cols['a'] = $columns;
@@ -81,12 +110,29 @@ class ChartQueryBuilder
             $this->cols['b'] = $join['columns'];
             $this->joined = true;
         }
+        if ($sentiment !== null) {
+            $this->sentiment = [
+                'table_id' => (int) $sentiment['table_id'],
+                'table'    => $this->checkTableName(isset($sentiment['table']) ? $sentiment['table'] : 'sentiment_scores'),
+            ];
+            foreach (self::SENTIMENT_COLUMNS as $name => $type) {
+                if (!array_key_exists($name, $this->cols['a'])) {      // a real column of that name wins
+                    $this->cols['a'][$name] = $type;
+                    $this->virtual[$name] = true;
+                }
+            }
+        }
+        $this->aliased = $this->joined || $this->sentiment !== null;
         $this->cfg = array_merge([
             'blocked_columns' => [],
             'index_columns'   => ['/_id$/'],
             'index_exclude'   => [],
             'max_categories'  => 50,
             'max_series'      => 8,
+            'max_heatmap_rows' => 100,
+            'max_heatmap_cols' => 120,
+            'max_map_places'  => 4000,
+            'sentiment'       => ['label_threshold' => 0.2],
             'max_buckets'     => 2000,
             'max_filters'     => 8,
             'max_in_values'   => 50,
@@ -119,8 +165,12 @@ class ChartQueryBuilder
         $out = [];
         foreach ($this->cols[$src] as $name => $type) {
             if ($this->isUsable($name, $type)) {
+                $isVirtual = $src === 'a' && isset($this->virtual[$name]);
                 $out[$name] = ['type' => $type, 'numeric' => $this->isNumericType($type),
-                               'id' => TableIndexHelper::isIdColumn($name, $this->cfg)];
+                               'id' => !$isVirtual && TableIndexHelper::isIdColumn($name, $this->cfg)];
+                if ($isVirtual) {
+                    $out[$name]['virtual'] = true;
+                }
             }
         }
         return $out;
@@ -173,8 +223,55 @@ class ChartQueryBuilder
         if (!$this->isUsable($name, $this->cols[$src][$name])) {
             throw new ChartSpecException("Column '{$name}' cannot be used in charts (free text, personal data or system column).");
         }
+        if ($src === 'a' && isset($this->virtual[$name])) {
+            return $this->virtualExpr($name);
+        }
         $q = '`' . str_replace('`', '``', $name) . '`';
-        return $this->joined ? $src . '.' . $q : $q;
+        return $this->aliased ? $src . '.' . $q : $q;
+    }
+
+    /** SQL for a virtual sentiment field; the scores table is joined as "s" (see fromClause). */
+    private function virtualExpr($name)
+    {
+        if ($name === 'sentiment_score') {
+            return 's.`score`';
+        }
+        $t = (float) (isset($this->cfg['sentiment']['label_threshold']) ? $this->cfg['sentiment']['label_threshold'] : 0.2);
+        $t = number_format(max(0.0, min($t, 1.0)), 4, '.', '');
+        return "CASE WHEN s.`score` >= {$t} THEN 'Positive' WHEN s.`score` <= -{$t} THEN 'Negative' ELSE 'Neutral' END";
+    }
+
+    /** Does a normalized spec use a virtual (scored) field of the main table? */
+    private function usesSentiment(array $spec)
+    {
+        if ($this->sentiment === null) {
+            return false;
+        }
+        $refs = [];
+        if (isset($spec['x']['column'])) {
+            $refs[] = [$spec['x']['column'], isset($spec['x']['src']) ? $spec['x']['src'] : 'a'];
+        }
+        if ($spec['group']) {
+            $refs[] = [$spec['group']['column'], $spec['group']['src']];
+        }
+        if ($spec['measure']['column'] !== null) {
+            $refs[] = [$spec['measure']['column'], $spec['measure']['src']];
+        }
+        foreach ($spec['filters'] as $f) {
+            $refs[] = [$f['column'], $f['src']];
+        }
+        foreach ($refs as $r) {
+            if ($r[1] === 'a' && isset($this->virtual[$r[0]])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function isSentimentMeasure(array $spec)
+    {
+        $m = $spec['measure'];
+        return $m['fn'] === 'avg' && $m['src'] === 'a' && $m['column'] === 'sentiment_score' && isset($this->virtual['sentiment_score']);
     }
 
     private function isNumeric($name, $src = 'a')
@@ -201,16 +298,39 @@ class ChartQueryBuilder
         $join = $this->normalizeJoin(isset($spec['join']) ? $spec['join'] : null);
         $x = $this->normalizeX(isset($spec['x']) ? $spec['x'] : null, $chart);
 
+        $geo = null;
+        $region = null;
+        if ($chart === 'map') {
+            $geo = isset($spec['geo']) ? $spec['geo'] : 'state';
+            if (!in_array($geo, self::GEOS, true)) {
+                throw new ChartSpecException('Maps can show states or counties.');
+            }
+            if (isset($spec['region']) && trim((string) $spec['region']) !== '') {
+                if ($geo !== 'county') {
+                    throw new ChartSpecException('Only county maps can be zoomed to one state.');
+                }
+                $region = trim((string) $spec['region']);
+                if (!preg_match('/^[A-Za-z][A-Za-z .]{1,29}$/', $region)) {
+                    throw new ChartSpecException('Give the state as its two-letter code or its name.');
+                }
+            }
+        }
+
         $group = null;
         if (!empty($spec['group']['column'])) {
-            if (!in_array($chart, ['line', 'stacked', 'heatmap'], true)) {
-                throw new ChartSpecException('Only line, stacked and heatmap charts can be split by a second field.');
+            $groupOk = in_array($chart, ['line', 'stacked', 'heatmap'], true) || ($chart === 'map' && $geo === 'county');
+            if (!$groupOk) {
+                throw new ChartSpecException($chart === 'map'
+                    ? 'State maps are not split by a second field.'
+                    : 'Only line, stacked and heatmap charts can be split by a second field.');
             }
             $gsrc = $this->src($spec['group']);
             $this->col($spec['group']['column'], $gsrc);
             $group = ['column' => $spec['group']['column'], 'src' => $gsrc];
         } elseif (in_array($chart, ['stacked', 'heatmap'], true)) {
             throw new ChartSpecException('This chart type needs a second field to split by.');
+        } elseif ($chart === 'map' && $geo === 'county') {
+            throw new ChartSpecException('A county map needs the state field too, because county names repeat between states.');
         }
 
         $measure = $this->normalizeMeasure(isset($spec['measure']) ? $spec['measure'] : []);
@@ -227,6 +347,13 @@ class ChartQueryBuilder
         $limit = isset($spec['limit']) ? (int) $spec['limit'] : 20;
         $limit = max(1, min($limit, $this->cfg['max_categories']));
 
+        $rows = isset($spec['rows']) ? (int) $spec['rows'] : 25;
+        $rows = max(2, min($rows, (int) $this->cfg['max_heatmap_rows']));
+        $scale = isset($spec['scale']) ? $spec['scale'] : 'none';
+        if (!in_array($scale, self::SCALES, true)) {
+            throw new ChartSpecException('Unknown heatmap scale.');
+        }
+
         return [
             'chart'   => $chart,
             'x'       => $x,
@@ -235,6 +362,10 @@ class ChartQueryBuilder
             'filters' => $filters,
             'join'    => $join,
             'limit'   => $limit,
+            'rows'    => $chart === 'heatmap' ? $rows : null,
+            'scale'   => $chart === 'heatmap' ? $scale : 'none',
+            'geo'     => $geo,
+            'region'  => $region,
             'title'   => isset($spec['title']) ? mb_substr(trim((string) $spec['title']), 0, 120) : '',
         ];
     }
@@ -307,6 +438,20 @@ class ChartQueryBuilder
         }
         if ($chart === 'line' && $bucket === 'none') {
             throw new ChartSpecException('Line charts need a date field grouped by month or year.');
+        }
+        if (isset(self::CYCLES[$bucket])) {
+            if (!in_array($chart, ['bar', 'hbar', 'stacked', 'heatmap'], true)) {
+                throw new ChartSpecException('Weekday and month-of-year grouping work with bar, stacked and heatmap charts.');
+            }
+            return ['kind' => 'cycle', 'column' => $x['column'], 'src' => $src, 'bucket' => $bucket];
+        }
+        if ($chart === 'map') {
+            if ($bucket !== 'none') {
+                throw new ChartSpecException('A map needs a place field (state or county), not a date.');
+            }
+            if ($this->isNumeric($x['column'], $src)) {
+                throw new ChartSpecException("'{$x['column']}' is numeric; a map needs a field with state codes or place names.");
+            }
         }
         return ['kind' => $bucket === 'none' ? 'category' : 'time', 'column' => $x['column'], 'src' => $src, 'bucket' => $bucket];
     }
@@ -424,6 +569,11 @@ class ChartQueryBuilder
             case 'time':
                 $d = $this->dateNum($x['column'], $x['src']);
                 return $x['bucket'] === 'year' ? "FLOOR({$d} / 10000)" : "FLOOR({$d} / 100)";
+            case 'cycle':
+                if ($x['bucket'] === 'weekday') {
+                    return $this->weekdayExpr($x);
+                }
+                return '(FLOOR(' . $this->dateNum($x['column'], $x['src']) . ' / 100) % 100)';
             case 'bin':
                 $c = $this->col($x['column'], $x['src']);
                 return $x['bin'] > 1 ? "(FLOOR({$c} / {$x['bin']}) * {$x['bin']})" : $c;
@@ -434,6 +584,15 @@ class ChartQueryBuilder
             default:
                 return $this->textExpr($x['column'], $x['src']);
         }
+    }
+
+    /** 0 = Monday ... 6 = Sunday, NULL for a value that is not a real date. */
+    private function weekdayExpr(array $x)
+    {
+        // An impossible day (Feb 30) is NULL on MySQL, but MariaDB keeps it; DAY() beyond LAST_DAY() catches both.
+        $c = $this->col($x['column'], $x['src']);
+        $d = "STR_TO_DATE(CAST({$c} AS CHAR), '%Y%m%d')";
+        return "WEEKDAY(IF(DAY({$d}) <= DAY(LAST_DAY({$d})), {$d}, NULL))";
     }
 
     private function daysExpr(array $x)
@@ -447,11 +606,20 @@ class ChartQueryBuilder
     private function fromClause(array $spec)
     {
         $a = '`' . $this->tables['a'] . '`';
-        if (!$spec['join']) {
+        $scored = $this->usesSentiment($spec);
+        if (!$spec['join'] && !$scored && !$this->aliased) {
             return " FROM {$a}";
         }
-        $b = '`' . $this->tables['b'] . '`';
-        return " FROM {$a} a JOIN {$b} b ON " . $this->col($spec['join']['left'], 'a') . ' = ' . $this->col($spec['join']['right'], 'b');
+        $sql = " FROM {$a} a";
+        if ($spec['join']) {
+            $b = '`' . $this->tables['b'] . '`';
+            $sql .= " JOIN {$b} b ON " . $this->col($spec['join']['left'], 'a') . ' = ' . $this->col($spec['join']['right'], 'b');
+        }
+        if ($scored) {
+            $sql .= ' JOIN `' . $this->sentiment['table'] . '` s ON s.`table_id` = ' . (int) $this->sentiment['table_id']
+                  . ' AND s.`record_id` = a.`id`';
+        }
+        return $sql;
     }
 
     /** Conditions every query gets so that blank / junk values don't become a bucket or a join match. */
@@ -468,6 +636,11 @@ class ChartQueryBuilder
         $x = $spec['x'];
         if ($x['kind'] === 'time') {
             $where[] = $this->dateNum($x['column'], $x['src']) . ' BETWEEN 19000101 AND 20991231';
+        } elseif ($x['kind'] === 'cycle') {
+            $where[] = $this->dateNum($x['column'], $x['src']) . ' BETWEEN 19000101 AND 20991231';
+            if ($x['bucket'] === 'weekday') {
+                $where[] = $this->weekdayExpr($x) . ' IS NOT NULL';
+            }
         } elseif ($x['kind'] === 'days_between') {
             $d = $this->daysExpr($x);
             $where[] = "{$d} IS NOT NULL";
@@ -559,6 +732,9 @@ class ChartQueryBuilder
     public function lookups(array $spec)
     {
         $need = [];
+        if ($spec['chart'] === 'map') {
+            return $need;       // maps keep every place; nothing is folded into "Other"
+        }
         if ($spec['group']) {
             $need[] = 'group';
         }
@@ -566,6 +742,15 @@ class ChartQueryBuilder
             $need[] = 'x';
         }
         return $need;
+    }
+
+    /** How many split-by values (series / heatmap rows) are kept before the rest are folded into "Other". */
+    private function groupCap(array $spec)
+    {
+        if ($spec['chart'] === 'heatmap') {
+            return (int) $spec['rows'];
+        }
+        return (int) $this->cfg['max_series'];
     }
 
     /**
@@ -579,7 +764,7 @@ class ChartQueryBuilder
         $bind = [];
         $ref = $which === 'group' ? $spec['group'] : $spec['x'];
         $expr = $this->textExpr($ref['column'], $ref['src']);
-        $limit = $which === 'group' ? $this->cfg['max_series'] : $spec['limit'];
+        $limit = $which === 'group' ? $this->groupCap($spec) : $spec['limit'];
         $sql = $this->hint() . "SELECT {$expr} AS v" . $this->fromClause($spec) . $this->whereClause($spec, $bind)
              . ' GROUP BY 1 ORDER BY COUNT(*) DESC, 1 ASC LIMIT ' . (int) $limit;
         return ['sql' => $sql, 'bindings' => $bind];
@@ -602,7 +787,9 @@ class ChartQueryBuilder
         $xExpr = $this->xExpr($spec['x']);
         $select = ["{$xExpr} AS x"];
 
-        if ($spec['group']) {
+        if ($spec['group'] && $spec['chart'] === 'map') {
+            $select[] = $this->textExpr($spec['group']['column'], $spec['group']['src']) . ' AS g';
+        } elseif ($spec['group']) {
             $gt = $this->textExpr($spec['group']['column'], $spec['group']['src']);
             $values = isset($tops['group']) ? $tops['group'] : [];
             if (!$values) {
@@ -631,15 +818,22 @@ class ChartQueryBuilder
 
         $group = $spec['group'] ? 'GROUP BY 1, 2' : 'GROUP BY 1';
         $x = $spec['x'];
-        if (in_array($x['kind'], ['time', 'bin', 'days_between'], true)) {
+        $series = $spec['group'] ? $this->groupCap($spec) + 1 : 1;
+        if ($spec['chart'] === 'map') {
+            $order = 'ORDER BY v DESC, 1 ASC';
+            $limit = (int) $this->cfg['max_map_places'];
+        } elseif (in_array($x['kind'], ['time', 'bin', 'days_between'], true)) {
             $order = 'ORDER BY 1 ASC';
-            $limit = $this->cfg['max_buckets'] * ($spec['group'] ? $this->cfg['max_series'] + 1 : 1);
+            $limit = $this->cfg['max_buckets'] * $series;
+        } elseif ($x['kind'] === 'cycle') {
+            $order = 'ORDER BY 1 ASC';
+            $limit = 12 * $series;
         } elseif ($spec['chart'] === 'bar' || $spec['chart'] === 'hbar') {
             $order = 'ORDER BY v DESC, 1 ASC';
             $limit = $spec['limit'];
         } else {
             $order = 'ORDER BY 1 ASC';
-            $limit = $spec['limit'] * ($spec['group'] ? $this->cfg['max_series'] + 1 : 1);
+            $limit = $spec['limit'] * $series;
         }
 
         $sql = $this->hint() . 'SELECT ' . implode(', ', $select) . $this->fromClause($spec)
@@ -662,8 +856,12 @@ class ChartQueryBuilder
      */
     public function shape(array $rows, array $spec)
     {
+        if ($spec['chart'] === 'map') {
+            return $this->shapeMap($rows, $spec);
+        }
         $min = (int) $this->cfg['min_cell_size'];
         $isTime = $spec['x']['kind'] === 'time';
+        $isCycle = $spec['x']['kind'] === 'cycle';
         $isNum = in_array($spec['x']['kind'], ['bin', 'days_between'], true);
         $hasGroup = (bool) $spec['group'];
         $fill = in_array($spec['measure']['fn'], ['count', 'count_distinct', 'sum'], true) ? 0 : null;
@@ -702,12 +900,20 @@ class ChartQueryBuilder
             } elseif ($spec['x']['bin'] > 0 && count($keys) > 1) {
                 $keys = $this->fillBins($keys, (int) $spec['x']['bin']);
             }
+        } elseif ($isCycle) {
+            // every weekday / month is shown, in calendar order, even when there are no records for it
+            $keys = array_map('strval', array_keys(self::CYCLES[$spec['x']['bucket']]));
         } else {
             usort($keys, function ($a, $b) use ($xTotals) {
                 $ta = isset($xTotals[$a]) ? $xTotals[$a] : 0;
                 $tb = isset($xTotals[$b]) ? $xTotals[$b] : 0;
                 return $tb <=> $ta ?: strcmp($a, $b);
             });
+        }
+
+        if ($spec['chart'] === 'heatmap' && count($keys) > (int) $this->cfg['max_heatmap_cols']) {
+            throw new ChartSpecException('This heatmap would have ' . count($keys) . ' columns (at most '
+                . (int) $this->cfg['max_heatmap_cols'] . '). Group the dates by year instead of month, or add a date filter.');
         }
 
         // series ordering: biggest first, Other last
@@ -742,12 +948,68 @@ class ChartQueryBuilder
             'title'         => $spec['title'] !== '' ? $spec['title'] : $this->defaultTitle($spec),
             'x_kind'        => $isTime ? 'time' : ($isNum ? 'number' : 'category'),
             'bucket'        => $isTime ? $spec['x']['bucket'] : null,
-            'x'             => $keys,
+            'x'             => $isCycle ? array_values(self::CYCLES[$spec['x']['bucket']]) : $keys,
             'x_label'       => $this->xLabel($spec),
             'y_label'       => $this->measureLabel($spec),
             'series'        => $series,
             'suppressed'    => $suppressed,
             'min_cell_size' => $min,
+            'palette'       => $this->isSentimentMeasure($spec) ? 'diverging' : 'sequential',
+            'scale'         => $spec['scale'],
+        ];
+    }
+
+    /**
+     * Result rows (x = place, [g = state], v, n) of a map: one entry per place with at
+     * least min_cell_size records, plus a table of the biggest places for the page.
+     *
+     * "places" goes to the render service; "x" / "series" are the table shown under the chart.
+     */
+    private function shapeMap(array $rows, array $spec)
+    {
+        $min = (int) $this->cfg['min_cell_size'];
+        $county = $spec['geo'] === 'county';
+        $places = [];
+        $suppressed = 0;
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            if ($min > 1 && (int) $row['n'] < $min) {
+                $suppressed++;
+                continue;
+            }
+            if ($row['v'] === null) {
+                continue;
+            }
+            $places[] = [
+                'name'  => (string) $row['x'],
+                'state' => $county ? (string) $row['g'] : null,
+                'value' => round($row['v'] + 0, 6),
+                'n'     => (int) $row['n'],
+            ];
+        }
+        usort($places, function ($a, $b) {
+            return $b['value'] <=> $a['value'] ?: strcmp($a['name'], $b['name']);
+        });
+        $top = array_slice($places, 0, 500);
+        return [
+            'chart'         => 'map',
+            'title'         => $spec['title'] !== '' ? $spec['title'] : $this->defaultTitle($spec),
+            'x_kind'        => 'category',
+            'bucket'        => null,
+            'x'             => array_map(function ($p) use ($county) {
+                return $county ? $p['name'] . ', ' . $p['state'] : $p['name'];
+            }, $top),
+            'x_label'       => self::pretty($spec['x']['column']),
+            'y_label'       => $this->measureLabel($spec),
+            'series'        => [['name' => $this->measureLabel($spec), 'values' => array_column($top, 'value')]],
+            'suppressed'    => $suppressed,
+            'min_cell_size' => $min,
+            'palette'       => $this->isSentimentMeasure($spec) ? 'diverging' : 'sequential',
+            'scale'         => 'none',
+            'geo'           => $spec['geo'],
+            'region'        => $spec['region'],
+            'agg'           => $spec['measure']['fn'] === 'avg' ? 'mean' : 'sum',
+            'places'        => $places,
         ];
     }
 
@@ -826,8 +1088,8 @@ class ChartQueryBuilder
         if ($x['kind'] === 'days_between') {
             return 'Days from ' . self::pretty($x['from']) . ' to ' . self::pretty($x['to']);
         }
-        if ($x['kind'] === 'time') {
-            return self::pretty($x['column']) . ' (' . $x['bucket'] . ')';
+        if ($x['kind'] === 'time' || $x['kind'] === 'cycle') {
+            return self::pretty($x['column']) . ' (' . str_replace('_', ' ', $x['bucket']) . ')';
         }
         return self::pretty($x['column']);
     }
@@ -836,6 +1098,9 @@ class ChartQueryBuilder
     {
         $by = $this->xLabel($spec);
         $t = $this->measureLabel($spec) . ' by ' . $by;
+        if ($spec['chart'] === 'map') {
+            return $t . ($spec['region'] ? ' (' . $spec['region'] . ')' : '');
+        }
         if ($spec['group']) {
             $t .= ', split by ' . self::pretty($spec['group']['column']);
         }

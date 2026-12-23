@@ -338,15 +338,20 @@ def _heatmap(fig, ax, p):
         peak = np.nanmax(np.where(np.isfinite(data), data, -np.inf), axis=1)
         peak = np.where(np.isfinite(peak) & (peak > 0), peak, 1.0)
         shown = data / peak[:, None]
-    finite = np.isfinite(shown)
+    # the folded "Other" row is a sum of many small rows; letting it set the scale would wash out the rest
+    keep = np.array([s["name"] != "Other" for s in series])
+    if not keep.any():
+        keep[:] = True
+    scale_from = shown[keep]
+    finite = np.isfinite(scale_from)
     if diverging:
-        m = float(np.nanmax(np.abs(shown))) if finite.any() else 1.0
-        norm = Normalize(-m if m > 0 else -1, m if m > 0 else 1)
+        m = float(np.nanmax(np.abs(scale_from))) if finite.any() else 1.0
+        norm = Normalize(-m if m > 0 else -1, m if m > 0 else 1, clip=True)
     elif by_row:
-        norm = Normalize(0, 1)
+        norm = Normalize(0, 1, clip=True)
     else:
-        hi = float(np.nanmax(shown)) if finite.any() else 1.0
-        norm = Normalize(0, hi if hi > 0 else 1)
+        hi = float(np.nanmax(scale_from)) if finite.any() else 1.0
+        norm = Normalize(0, hi if hi > 0 else 1, clip=True)
     im = ax.imshow(np.ma.masked_invalid(shown), aspect="auto", cmap=cmap, norm=norm, interpolation="nearest")
     ax.set_xticks(range(len(labels)))
     ax.set_xticklabels(labels, rotation=45 if len(labels) > 8 else 0, ha="right" if len(labels) > 8 else "center")
