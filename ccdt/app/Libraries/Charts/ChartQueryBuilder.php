@@ -39,7 +39,8 @@ use App\Helpers\TableIndexHelper;
  *     "limit":   20,                                               (categories shown)
  *     "rows":    25,                                               (heatmap: rows shown)
  *     "scale":   "none|row",                                       (heatmap: colour each row against its own peak)
- *     "geo":     "state|county", "region": "IA",                   (map: what to shade; zoom a county map to one state)
+ *     "geo":     "state|county", "region": "IA",                   (map: what to shade; a county map can be zoomed to one state,
+ *                                                                   named by code or name, and then counts only that state's records)
  *     "title":   "optional"
  *   }
  *
@@ -309,10 +310,11 @@ class ChartQueryBuilder
                 if ($geo !== 'county') {
                     throw new ChartSpecException('Only county maps can be zoomed to one state.');
                 }
-                $region = trim((string) $spec['region']);
-                if (!preg_match('/^[A-Za-z][A-Za-z .]{1,29}$/', $region)) {
-                    throw new ChartSpecException('Give the state as its two-letter code or its name.');
+                $found = UsStates::find($spec['region']);
+                if (!$found) {
+                    throw new ChartSpecException('"' . mb_substr(trim((string) $spec['region']), 0, 30) . '" is not a state the maps can draw. Use its two-letter code or its name, for example IA or Iowa.');
                 }
+                $region = $found['code'];
             }
         }
 
@@ -634,6 +636,11 @@ class ChartQueryBuilder
             }
         }
         $x = $spec['x'];
+        if ($spec['chart'] === 'map' && $spec['region'] && $spec['group']) {
+            // a zoomed county map only counts that state: its code or its name in the state field (values come from UsStates)
+            $state = UsStates::find($spec['region']);
+            $where[] = $this->col($spec['group']['column'], $spec['group']['src']) . " IN ('" . $state['code'] . "', '" . $state['name'] . "')";
+        }
         if ($x['kind'] === 'time') {
             $where[] = $this->dateNum($x['column'], $x['src']) . ' BETWEEN 19000101 AND 20991231';
         } elseif ($x['kind'] === 'cycle') {

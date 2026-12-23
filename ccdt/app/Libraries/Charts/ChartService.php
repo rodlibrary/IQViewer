@@ -121,6 +121,15 @@ class ChartService
     }
 
     /**
+     * The state whose county charts are offered ready-made (config charts.home_state, a code or a name);
+     * null when it is empty or not a state.
+     */
+    public function homeState()
+    {
+        return UsStates::find(config('charts.home_state'));
+    }
+
+    /**
      * The sentiment_scores settings for a table, or null when it has no finished scoring run
      * (the sentiment_score / sentiment_label fields then simply do not exist for it).
      */
@@ -159,7 +168,9 @@ class ChartService
         $columns = $builder->usableColumns();
         return [
             'columns'  => $columns,
-            'starters' => StarterCharts::forColumns(array_keys($columns)),
+            'starters' => StarterCharts::forColumns(array_keys($columns), $this->homeState()),
+            'states'   => UsStates::options(),
+            'home_state' => ($h = $this->homeState()) ? $h['code'] : null,
             'sentiment' => $this->sentimentInfo($table),
             'joinable' => $this->joinableTables($table)->map(function ($t) {
                 return ['id' => $t->id, 'name' => $t->tblNme];
@@ -189,7 +200,7 @@ class ChartService
                            'indexed' => in_array($name, $idxA, true) && in_array($name, $idxB, true)];
             }
         }
-        $starters = StarterCharts::forJoin(array_keys($colsA), array_keys($colsB));
+        $starters = StarterCharts::forJoin(array_keys($colsA), array_keys($colsB), $this->homeState());
         foreach ($starters as &$s) {
             $s['spec']['join']['table_id'] = $other->id;
         }
@@ -348,7 +359,7 @@ class ChartService
         ChartSummary::where('table_id', $table->id)->orWhere('other_table_id', $table->id)->delete();
 
         $jobs = [];   // [join or null, spec]
-        foreach (StarterCharts::forColumns(array_keys($this->builder($table)->usableColumns())) as $s) {
+        foreach (StarterCharts::forColumns(array_keys($this->builder($table)->usableColumns()), $this->homeState()) as $s) {
             $jobs[] = [null, $s['spec']];
         }
         foreach ($this->joinableTables($table) as $o) {

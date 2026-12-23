@@ -35,29 +35,42 @@ Choose **Map**, then "Shade by" State or County.
   repeat between states ("Washington County" exists in many states). A plain name means the county; a name ending in
   "city" means the independent city (St. Louis city and St. Louis County are different). A trailing "County" or
   "Parish" in the data is fine.
-* **Zoom to one state** (county maps) draws only that state, large, with county names. Use `IA` or `Iowa`.
+* **Zoom to one state** (county maps) draws only that state, large, with county names, and counts only that state's records.
 * Places the map cannot match are counted in a note under the map instead of being dropped silently. Territories are
   not on the map. The boundaries are the US Census shapes from the [us-atlas](https://github.com/topojson/us-atlas)
   package (ISC licence), bundled in `charts-service/data`.
 * Maps work with counts, sums and averages; average sentiment uses a blue-to-orange scale centred on zero.
 
-### Iowa
+### Choosing your state
 
-Ready-made charts (they appear when a table has the needed fields, and in the combined list when a communications
-table is combined with an addresses table through `address_id`):
+Any state (and DC) can be drawn. In the chart builder, pick **Map**, **County**, then choose the state under
+**Zoom to one state**; the map then counts only that state's records (it matches the state field holding the code
+or the name, so `IA` and `Iowa` both count). Choosing County starts from your home state, and "The whole US" shows
+every county.
+
+**Home state.** The ready-made county charts follow a home state set in `.env`:
+
+```
+CHARTS_HOME_STATE=IA        # a code or a name: MO, "Missouri", "New Hampshire"; empty for none
+```
+
+(`config/charts.php`, `home_state`; the default is Iowa.) They appear when a table has the needed fields, and in the
+combined list when a communications table is combined with an addresses table through `address_id`. With
+`CHARTS_HOME_STATE=MO` the list reads "Missouri: map of communications by county", and so on:
 
 | Chart | Needs |
 |---|---|
-| Iowa: map of addresses by county | addresses (state, county) |
-| Iowa: map of communications by county | communications + addresses |
-| Iowa: heatmap of topic codes by county (99 counties x top 15 topics) | communications + addresses |
-| Iowa: topic codes by county, each county against its own peak | communications + addresses |
-| Iowa: heatmap of counties by year | communications + addresses |
-| Iowa: map of average sentiment by county | scored communications + addresses |
-| Iowa: heatmap of average sentiment by county and topic | scored communications + addresses |
+| *State*: map of addresses by county | addresses (state, county) |
+| *State*: map of communications by county | communications + addresses |
+| *State*: heatmap of topic codes by county (up to 99 counties x top 15 topics) | communications + addresses |
+| *State*: topic codes by county, each county against its own peak | communications + addresses |
+| *State*: heatmap of counties by year | communications + addresses |
+| *State*: map of average sentiment by county | scored communications + addresses |
+| *State*: heatmap of average sentiment by county and topic | scored communications + addresses |
 
-They filter on the state field being `IA` or `Iowa`. Other states work the same way: change the filter and the
-"Zoom to one state" box.
+The heatmaps filter on the state field being the code or the name. A heatmap holds up to 100 rows, so a state with
+more than 99 counties (Texas has 254, Georgia 159) shows its 99 busiest; use a filter, or the map, for the rest.
+For a state other than the home state, build the heatmap by hand and add a filter on the state field.
 
 ![Iowa communications by county](images/analytics-iowa-county.png)
 
@@ -103,6 +116,6 @@ other field, as long as the scored table is the main one.
 
 ## Settings
 
-In `config/charts.php`: `max_heatmap_rows` (100), `max_heatmap_cols` (120), `max_map_places` (4000) and
+In `config/charts.php`: `home_state` (`CHARTS_HOME_STATE`), `max_heatmap_rows` (100), `max_heatmap_cols` (120), `max_map_places` (4000) and
 `sentiment` (`label_threshold`, `batch`, `on_import`). The charts database user needs `SELECT` on `sentiment_scores`
 (already true for `GRANT SELECT ON ccdt.*`).
