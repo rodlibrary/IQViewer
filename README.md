@@ -352,6 +352,19 @@ See [tools/README.md](tools/README.md).
 
 Newest first. Full notes and downloads are on the [Releases](https://github.com/rodlibrary/IQViewer/releases) page.
 
+### [v1.1.0](https://github.com/rodlibrary/IQViewer/releases/tag/v1.1.0) (2026-12-23)
+
+New analytics in the chart builder; see [docs/analytics.md](docs/analytics.md). Run `php artisan migrate` and rebuild
+the `charts` and `app` containers when upgrading.
+
+* **Heatmaps:** up to 100 rows by 120 columns, with an option to colour each row against its own peak.
+* **Maps:** US state and county maps, with zoom to one state, and ready-made **Iowa** county charts (communications by
+  county, topic codes by county, counties by year).
+* **Day of the week and month of the year** groupings for seasonality.
+* **Sentiment:** letters scored locally (no text leaves your servers; only a number per letter is stored). Run
+  `php artisan sentiment:score`, then chart average sentiment by year, topic, state or county.
+* **Fix:** the "To (end date field)" choice of the "days from received to closed" histogram was never filled in.
+
 ### [v1.0.2](https://github.com/rodlibrary/IQViewer/releases/tag/v1.0.2) (2026-12-22)
 
 Bug-fix release; no new features or database changes. With these fixes, every PHP test passes in CI ([issue #9](https://github.com/rodlibrary/IQViewer/issues/9)).

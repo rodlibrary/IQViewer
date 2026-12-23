@@ -3,6 +3,8 @@ sqlFiles/
 *.log
 mysql_data/
 data/
+# ...but the chart service's boundary files are part of the source
+!charts-service/data/
 .circleci/config.yml
 env/
 env/*
