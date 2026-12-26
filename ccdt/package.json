@@ -14,10 +14,10 @@
   "devDependencies": {
     "bootstrap-sass": "^3.4.3",
     "jquery": "^3.7.1",
-    "laravel-vite-plugin": "^3.2.1",
+    "laravel-vite-plugin": "^3.2.2",
     "lodash": "^4.18.1",
     "sass": "^1.109.0",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "accessibilityjs": "^1.1.2"
