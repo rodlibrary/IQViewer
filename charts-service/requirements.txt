@@ -1,4 +1,4 @@
-fastapi==0.168.4
+fastapi==0.168.5
 uvicorn[standard]==0.58.0
 matplotlib==3.11.2
 numpy==2.5.5
