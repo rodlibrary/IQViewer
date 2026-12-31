@@ -43,6 +43,12 @@
     public function testProcessTable() {
       $this->testHelper->createCollectionWithTableAndRecords($this->colName, $this->tableName);
 
+      // use a fixed name for the record under test: Faker can generate names such as
+      // "O'Connell" that UpdateSearchAdapter legitimately rewrites, which made this test flaky
+      \DB::table($this->tableName)
+                ->where('id', 1)
+                ->update(['firstname' => 'Mertie', 'lastname' => 'Connell']);
+
       // get first record in table verify srchindex is blank
       $record = \DB::table($this->tableName)
                 ->where('id', 1)
